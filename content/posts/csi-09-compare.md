@@ -33,23 +33,25 @@ hostpath 把 controller 和 node 塞进一个 Pod，原因是数据在本地：*
 | --- | --- | --- |
 | `CreateVolume` / `DeleteVolume` | 实现 | 实现 |
 | `ControllerPublishVolume` / `ControllerUnpublishVolume` | 实现，默认关 | `Unimplemented` |
-| `CreateSnapshot` / `DeleteSnapshot` / `ListSnapshots` | 实现 | 实现 |
+| `CreateSnapshot` / `DeleteSnapshot` | 实现 | 实现 |
+| `ListSnapshots` / `GetSnapshot` | 实现 | `Unimplemented` |
 | `ControllerExpandVolume` | 实现 | 只回话 |
 | `GetCapacity` | 实现 | `Unimplemented` |
+| `ListVolumes` / `ControllerGetVolume` | 实现 | `Unimplemented` |
 | `NodeStageVolume` / `NodeUnstageVolume` | 实现 | `Unimplemented` |
 | `NodePublishVolume` / `NodeUnpublishVolume` | 实现 | 实现 |
 | `NodeExpandVolume` | 实现 | `Unimplemented` |
-| `NodeGetVolumeHealth` / `NodeGetStorageHealth` | 实现 | 无 |
-| 没有实现的方法 | 无（全部实现） | 附着、容量查询、Stage、节点扩容、卷健康 |
+| `NodeGetVolumeHealth` / `NodeGetStorageHealth` | 实现 | `Unimplemented` |
+| 没有实现的方法 | 无（全部实现，部分默认关闭） | 附着、容量查询、卷列表、快照列表、Stage、节点扩容、卷与存储健康、ModifyVolume |
 
-**这些 `Unimplemented` 每一个都能从存储模型推出原因**：附着（网络文件系统没有「挂到某台机器」的概念）、Stage（不需要两级挂载）、容量（共享目录没有剩余量）、节点扩容（目录没有配额）、卷健康（共享目录没有单卷故障）。
+**这些 `Unimplemented` 每一个都能从存储模型推出原因**：附着（网络文件系统没有「挂到某台机器」的概念）、Stage（不需要两级挂载）、容量（共享目录没有剩余量）、节点扩容（目录没有配额）、卷健康（共享目录没有单卷故障）、卷列表与快照列表（NFS 服务端没有可枚举的卷清单，只能靠 ID 反解）。
 
 ### 1.3 状态层
 
 | 对比项 | hostpath | nfs |
 | --- | --- | --- |
 | 状态存在哪 | 本地 `state.json` | 不存，编码在 volume ID 里 |
-| 并发控制 | 全局 `sync.Mutex` | 按卷 ID 的 `VolumeLocks`，冲突返回 `Aborted` |
+| 并发控制 | 全局 `sync.Mutex` | 按卷名或卷 ID 的 `VolumeLocks`，冲突返回 `Aborted` |
 | 幂等实现 | 查状态 + 一把锁 | 查 ID + 细粒度锁 |
 | 崩溃恢复 | 读文件 | 无需恢复 |
 
@@ -78,7 +80,7 @@ func (ns *NodeServer) NodeStageVolume(_ context.Context, _ *csi.NodeStageVolumeR
 
 1. **声明了就必须实现**。声明 `CREATE_DELETE_VOLUME` 却让 `CreateVolume` 返回 `Unimplemented`，provisioner 会一直重试；
 2. **没声明就不能被调用**。hostpath 没声明 `PUBLISH_UNPUBLISH_VOLUME`，attacher 就不会调 `ControllerPublishVolume`，返回什么都不影响；
-3. **能力决定路径**。`STAGE_UNSTAGE_VOLUME` 决定挂载分几步，`GET_VOLUME_STATS` 决定 kubelet 会不会问用量，`EXPAND_VOLUME` 决定扩容能不能落地。
+3. 能力决定路径，`STAGE_UNSTAGE_VOLUME` 决定挂载分几步，`GET_VOLUME_STATS` 决定 kubelet 会不会问用量，`EXPAND_VOLUME` 决定扩容能不能落地。
 
 ### 2.3 幂等是行为契约
 
@@ -100,7 +102,7 @@ hostpath 和 nfs 用完全不同的方式满足（锁 + 状态 vs ID + 细粒度
 | 错误码 | 调用方反应 | 用在什么情况 |
 | --- | --- | --- |
 | `ALREADY_EXISTS` | 不重试 | 参数冲突，重试也没用 |
-| `ABORTED` | 立刻重试 | 并发冲突，稍后就好了 |
+| `ABORTED` | 立刻重新入队重跑 | 并发冲突，稍后就好了 |
 | `RESOURCE_EXHAUSTED` | 退避重试 | 容量不足，可能释放 |
 | `INVALID_ARGUMENT` | 不重试 | 请求本身有问题 |
 | `NOT_FOUND` | 看上下文 | 删除时**不该**返回 |
@@ -130,7 +132,7 @@ hostpath 和 nfs 用完全不同的方式满足（锁 + 状态 vs ID + 细粒度
 
 ## 四、不能照抄的地方
 
-hostpath 是官方示例，注释里自己写了「不是生产最佳实践」。具体有五处：
+hostpath 是官方示例，README 开头就写着「should not be used as an example of how to write a real driver」。具体有五处：
 
 1. **`state.json` 全量覆盖写**（[03 篇](/posts/csi-03-state/)）。写盘过程中崩溃会损坏文件，真实驱动要用原子写或后端 API；
 2. **全局 `sync.Mutex`**。所有修改串行，吞吐上不去；
@@ -145,7 +147,7 @@ hostpath 是官方示例，注释里自己写了「不是生产最佳实践」�
 反过来，有些结构值得直接学：
 
 1. **`logGRPC` 拦截器**（[02 篇](/posts/csi-02-process/)）。一行日志定位请求，`Probe` 降级、错误无条件打，是排查的基础；
-2. **能力检查放在方法第一行**。每个方法开头 `validateXxxServiceRequest`，一眼看出它属于哪条能力；
+2. **能力检查放在 Controller 方法第一行**。每个方法开头 `validateControllerServiceRequest`，一眼看出它属于哪条能力；
 3. **错误码逐条对照规范**。hostpath 的每个 `status.Error` 都能在规范里找到依据，这份对照关系本身就是文档；
 4. **`endpoint.Listen` 先删旧 socket**。容器重启时不做这一步会 `address already in use`；
 5. **`VolumeLocks` 的 `TryAcquire` + `defer Release` 模式**。nfs 用二十行实现的按卷锁，可以直接搬。

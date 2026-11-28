@@ -61,11 +61,11 @@ func (hp *hostPath) ControllerPublishVolume(ctx context.Context, req *csi.Contro
 四个判断，每个都对应规范里的一条：
 
 1. **节点必须是自己**（第 2–3 行）。hostpath 只有一个节点，`NodeId` 不匹配就是 `NotFound`——不是 `InvalidArgument`，因为请求本身合法，只是这个驱动没有那个节点；
-2. **卷必须存在**（第 8–11 行）。不存在返回 `NotFound`；
-3. **重复附着要幂等**（第 14–22 行）。已经附着且只读标志一致，返回成功和空的 `PublishContext`；
-4. **只读标志不一致返回 `AlreadyExists`**（第 16–18 行）。和建卷时「同名不同参数」是同一个思路：重试永远不会成功，但也不是请求格式错误。
+2. **卷必须存在**（第 9–11 行）。不存在返回 `NotFound`；
+3. **重复附着要幂等**（第 14–24 行）。已经附着且只读标志一致，返回成功和空的 `PublishContext`；
+4. **只读标志不一致返回 `AlreadyExists`**（第 17–18 行）。和建卷时「同名不同参数」是同一个思路：重试永远不会成功，但也不是请求格式错误。
 
-最后还有一条容量上限：
+最后还有一条数量上限：
 
 ```go {linenos=inline}
 // pkg/hostpath/controllerserver.go
@@ -81,7 +81,7 @@ func (hp *hostPath) ControllerPublishVolume(ctx context.Context, req *csi.Contro
 	}
 ```
 
-`--attach-limit` 控制单节点最多附着多少个卷（第 2–4 行），超了返回 `ResourceExhausted`——这是「暂时不行，等别的卷卸载后重试」的语义，attacher 会退避重试。**真正的 attach 动作就是改两个字段**（第 6–7 行），因为 hostpath 没有后端设备可操作。
+`--attach-limit` 控制单节点最多附着多少个卷（第 3–4 行），超了返回 `ResourceExhausted`——这是「暂时不行，等别的卷卸载后重试」的语义，attacher 会退避重试。**真正的 attach 动作就是改两个字段**（第 7–8 行），因为 hostpath 没有后端设备可操作。
 
 `ControllerUnpublishVolume` 的边界更宽松：
 
@@ -93,7 +93,7 @@ func (hp *hostPath) ControllerPublishVolume(ctx context.Context, req *csi.Contro
 	}
 ```
 
-**空的 `NodeId` 是合法的**（第 2–3 行）。规范允许调用方不指定节点就解除附着，意思是「不管挂在哪都卸掉」。这条很容易漏，漏了会让 attacher 在节点已删除时一直重试。
+**空的 `NodeId` 是合法的**（第 2–4 行）。规范允许调用方不指定节点就解除附着，意思是「不管挂在哪都卸掉」。把空值当错误返回 `InvalidArgument`，按规范发请求的调用方就会被一直拒绝。
 
 ### 1.1 nfs：根本没有这个方法
 
@@ -108,7 +108,7 @@ func (cs *ControllerServer) ControllerUnpublishVolume(_ context.Context, _ *csi.
 }
 ```
 
-两个方法都是空实现（第 2–7 行）。原因在存储模型：**NFS 是网络文件系统，没有「附着」这个动作**。挂载就是 `mount`，任何节点都能随时挂同一个共享目录，不需要先在服务器上登记。
+两个方法都是空实现（第 2–8 行）。原因在存储模型：**NFS 是网络文件系统，没有「附着」这个动作**。挂载就是 `mount`，任何节点都能随时挂同一个共享目录，不需要先在服务器上登记。
 
 所以 nfs 的能力表里没有 `PUBLISH_UNPUBLISH_VOLUME`，attacher 部署了也不会工作。这也是为什么 nfs 的部署清单里通常没有 `csi-attacher`。
 
@@ -129,7 +129,7 @@ hostpath 的快照是**复制**。先查重名：
 	}
 ```
 
-和 `CreateVolume` 的结构完全一样（第 1–9 行）：同名同源返回已有快照，同名不同源返回 `AlreadyExists`。**快照的幂等规则和卷是同一条。**
+和 `CreateVolume` 的结构完全一样（第 2–10 行）：同名同源返回已有快照，同名不同源返回 `AlreadyExists`。**快照的幂等规则和卷是同一条。**
 
 真正的复制只有两个命令：
 
@@ -162,9 +162,9 @@ func (hp *hostPath) createSnapshotFromVolume(vol state.Volume, file string, opts
 }
 ```
 
-块设备用 `cp`（第 4–8 行），文件系统用 `tar czf`（第 9–16 行）。**快照是同步完成的**，所以 `CreateSnapshot` 直接写 `ReadyToUse = true`（`controllerserver.go` 里构造 `state.Snapshot` 的地方）。
+块设备用 `cp`（第 5–8 行），文件系统用 `tar czf`（第 9–16 行）。**快照是同步完成的**，所以 `CreateSnapshot` 直接写 `ReadyToUse = true`（`controllerserver.go` 里构造 `state.Snapshot` 的地方）。
 
-规范允许异步：当后端打快照需要几分钟时，可以先返回 `ReadyToUse: false`，snapshotter 会轮询 `GetSnapshot` 或 `ListSnapshots` 等它就绪。hostpath 不需要，因为它只是复制文件。
+规范允许异步：当后端打快照需要几分钟时，可以先返回 `ReadyToUse: false`，由 snapshotter 之后带同样的名字再调一次 `CreateSnapshot`（`name` 字段就是为此要求必填的）来确认进度。hostpath 不需要，因为它只是复制文件。
 
 nfs 的快照同样用 tar，但走的是「挂载源卷 → 打包到快照目录」的流程：
 
@@ -197,9 +197,9 @@ nfs 的快照同样用 tar，但走的是「挂载源卷 → 打包到快照目�
 
 三个和 hostpath 不同的地方：
 
-1. **先拿到源卷的本地路径**（第 1 行）。nfs 的卷在远端，必须 mount 到本地临时目录才能读；
-2. **两条打包路径**（第 9–23 行）。设了大小限制时用内置的 `TarPack`，没有限制时直接调系统的 `tar` 命令——因为内置实现无法在打包过程中中断超大归档；
-3. **压缩是可选的**（第 11–15 行的 `enableSnapshotCompression`）。hostpath 写死 `czf`，nfs 可以选 `cvf`。
+1. **先拿到源卷的本地路径**（第 2 行）。nfs 的卷在远端，必须 mount 到本地临时目录才能读；
+2. **两条打包路径**（第 10–23 行）。默认走内置的 `TarPack`；只有显式打开 `--use-tar-command-in-snapshot`、且没设任何快照大小限制时，才改调系统的 `tar` 命令——`TarPack` 能在写入过程中按 `--max-snapshot-archive-size`、`--max-snapshot-file-size`、`--max-snapshot-files` 限流并清理超限归档，CLI 版本做不到；
+3. **压缩是可选的**。hostpath 把 `czf` 写死在参数里；nfs 由 `--enable-snapshot-compression`（默认 `true`）决定，就是上面第 12–15 行那两个分支。
 
 ## 三、扩容：hostpath 真扩，nfs 只回话
 
@@ -238,9 +238,9 @@ hostpath 的扩容就是改一个数字：
 
 三个细节：
 
-1. **只会变大**（第 16 行）。请求的容量小于现状时直接返回现状，不报错——规范要求扩容是幂等的，重复请求同一个目标容量不该失败；
-2. **返回实际容量**（第 24 行）。可能是 `MaxVolumeSize` 截断后的值，调用方以它为准；
-3. **`NodeExpansionRequired`**（第 25 行）。为 `true` 时 kubelet 还要再调 `NodeExpandVolume` 去扩文件系统，hostpath 默认 `true`，但它的 `NodeExpandVolume` 只做 `resize2fs` 之外的事（[07 篇](/posts/csi-07-node-rest/)会讲）。
+1. **只会变大**（第 17–22 行）。请求的容量小于现状时直接返回现状，不报错——规范要求扩容是幂等的，重复请求同一个目标容量不该失败；
+2. **返回的是现状**（第 25 行）。`CapacityBytes` 取的是 `exVol.VolSize`，也就是「原容量与请求值取大」，未必等于请求里的数字；
+3. **`NodeExpansionRequired`**（第 26 行）。为 `true` 时 kubelet 还要再调 `NodeExpandVolume` 去扩文件系统，hostpath 默认 `true`，但它的 `NodeExpandVolume` 只做校验、不改任何东西（[07 篇](/posts/csi-07-node-rest/)会讲）。
 
 nfs 的扩容**什么都不做**：
 
@@ -253,13 +253,13 @@ nfs 的扩容**什么都不做**：
 }
 ```
 
-只是把请求的容量原样返回（第 4 行）。因为 NFS 目录没有配额概念，PV 的大小只影响调度，不影响实际能写多少。它的 `NodeExpandVolume` 也直接 `Unimplemented`（`pkg/nfs/nodeserver.go`），而 node 侧的能力表里确实没有 `EXPAND_VOLUME`。
+只是把请求的容量原样返回（第 5 行）。因为 NFS 目录没有配额概念，PV 的大小只影响调度，不影响实际能写多少。它的 `NodeExpandVolume` 也直接 `Unimplemented`（`pkg/nfs/nodeserver.go`），而 node 侧的能力表里确实没有 `EXPAND_VOLUME`。
 
 **能力表在这里又一次把「实现」和「调用」对齐了**：controller 侧声明了 `EXPAND_VOLUME`，所以 `ControllerExpandVolume` 会被调用；node 侧没声明，所以 kubelet 不会调 `NodeExpandVolume`。
 
 ## 四、容量查询：只在配置了才准
 
-`GetCapacity` 返回某个存储类的剩余容量，调度器（配合容量追踪特性）和运维工具会用它：
+`GetCapacity` 返回某个存储类的剩余容量。默认没有调用方；external-provisioner 打开 `--enable-capacity` 后会定期调它，把结果写成 `CSIStorageCapacity` 对象，调度器的 `VolumeBinding` 插件再读这些对象做容量感知调度：
 
 ```go {linenos=inline}
 // pkg/hostpath/controllerserver.go
@@ -279,12 +279,12 @@ nfs 的扩容**什么都不做**：
 	}
 ```
 
-两个分支（第 2–9 行）：
+两个分支（第 2–11 行）：
 
 1. **没配 `--capacity`**：剩余容量直接报 `MaxVolumeSize`，等于告诉调用方「有多少给多少」，这个数字没有实际意义；
-2. **配了 `kind=quantity`**：用 `quantity - 已分配` 算剩余，`kind` 从 StorageClass 参数里取。**空的 `kind` 返回 0**，注释解释了原因——真实使用里一定会带，不做兜底反而能暴露配置错误。
+2. **配了 `kind=quantity`**：用 `quantity - 已分配` 算剩余，`kind` 从 StorageClass 参数里取。**配额表里没有空字符串这个 key**，空的 `kind` 取到的是零值 `Quantity`，注释把这种结果称为「零容量」——真实使用里一定会带这个参数，不做兜底反而能暴露配置错误。
 
-nfs 的 `GetCapacity` 是 `Unimplemented`。原因和扩容一样：NFS 服务器不知道「剩余多少」，整个共享是无限的，只受服务器磁盘限制。
+nfs 的 `GetCapacity` 是 `Unimplemented`。原因在存储模型：NFS 服务器不知道「剩余多少」，整个共享只受服务器磁盘限制。
 
 ## 五、两组实现的对照
 
@@ -298,10 +298,10 @@ nfs 的 `GetCapacity` 是 `Unimplemented`。原因和扩容一样：NFS 服务�
 | `NodeExpandVolume` | 实现 | `Unimplemented` | node 侧没声明能力 |
 | `GetCapacity` | 按 `kind` 算剩余 | `Unimplemented` | 共享目录没有「剩余」 |
 
-三条规律值得记住：
+三条规律：
 
 1. **没声明的能力返回 `Unimplemented` 是正确做法**，不是偷懒。返回 `InvalidArgument` 或 `NotFound` 会让 sidecar 以为出了别的问题；
 2. **幂等体现在「只增不减」「已附着就返回成功」「同名同源返回已有快照」这些地方**，每一条都对应一次可能的重试；
-3. **错误码决定重试策略**：`AlreadyExists` 不重试、`Aborted` 立刻重试、`ResourceExhausted` 退避重试、`Unimplemented` 不调用。选错一个，行为就完全相反。
+3. **错误码决定重试策略**：`AlreadyExists` 重试也不会成功、`Aborted` 立刻重新入队重跑、`ResourceExhausted` 退避重试、`Unimplemented` 不会被调用。选错一个，行为就完全相反。
 
 控制器侧到此结束。下一篇转到节点侧：`NodeStageVolume` 和 `NodePublishVolume` 这两步，是怎么把一个卷变成容器里的挂载点的。

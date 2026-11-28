@@ -19,9 +19,9 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 
 | service | 检查内容 | 举例 |
 | --- | --- | --- |
-| Identity | 能力声明、`GetPluginInfo` 必填字段、`Probe` 语义 | 返回的 `name`、`vendor_version` 不能为空 |
+| Identity | 能力声明、`GetPluginInfo` 的 `name`、`Probe` 语义 | 返回的 `name` 不能为空，且符合 DNS 子域名格式 |
 | Controller | 每个方法的必填字段、错误码、幂等 | 缺 `name` 返回 `InvalidArgument`；同名同容量重复创建返回同一个卷 |
-| Node | 阶段调用顺序、路径校验、重复调用 | 没 Stage 就 Publish 返回 `FailedPrecondition` |
+| Node | 路径校验、重复调用、单节点单写者冲突 | 同一卷换 target 再 Publish 返回 `FailedPrecondition` |
 
 **它检查的是行为和返回码，不检查实现**。你的驱动内部用什么锁、状态存哪里，它不关心；它只关心「同一个请求发两次，第二次返回什么」。
 
@@ -46,11 +46,11 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 		})
 ```
 
-缺 `name` 必须返回 `InvalidArgument`（第 10 行）。对照 [04 篇](/posts/csi-04-create-delete/)：hostpath 的第 4–6 行、nfs 的第 121–123 行，都做了这个检查。
+缺 `name` 必须返回 `InvalidArgument`（第 11 行）。对照 [04 篇](/posts/csi-04-create-delete/)：hostpath 的 `CreateVolume` 在代码块第 3–5 行，nfs 的在函数开头（`pkg/nfs/controllerserver.go` 第 121–123 行），都做了这个检查。
 
 ### 1.2 幂等
 
-最有价值的一类检查。两个用例正好对应 [04 篇](/posts/csi-04-create-delete/)第二节：
+最有价值的一类检查。两个用例正好对应 [04 篇](/posts/csi-04-create-delete/)的 1.2 节「重名判断」：
 
 ```go {linenos=inline}
 // pkg/sanity/controller.go
@@ -63,7 +63,7 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 		})
 ```
 
-**两次 `CreateVolume` 必须返回同一个 `VolumeId`**（第 6 行）。这一条检查的正是「查重名」那段代码。hostpath 靠 `GetVolumeByName` + 全局锁满足，nfs 靠卷名加锁 + ID 定位满足。
+**两次 `CreateVolume` 必须返回同一个 `VolumeId`**（第 7 行）。这一条检查的正是「查重名」那段代码。hostpath 靠 `GetVolumeByName` + 全局锁满足，nfs 靠卷名加锁 + ID 定位满足。
 
 第二个用例的期望是 `AlreadyExists`：
 
@@ -79,7 +79,7 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 			ExpectErrorCode(rsp, err, codes.AlreadyExists)
 ```
 
-**同名不同容量必须返回 `AlreadyExists`**（第 8 行），不是 `InvalidArgument`。这是 [04 篇](/posts/csi-04-create-delete/)错误码表的第二行，也是很多驱动写错的地方。
+**同名不同容量必须返回 `AlreadyExists`**（第 9 行），不是 `InvalidArgument`。这是 [04 篇](/posts/csi-04-create-delete/)错误码表的第二行，也是很多驱动写错的地方。
 
 ### 1.3 删除不存在的卷
 
@@ -98,9 +98,9 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 		})
 ```
 
-用例名字里的 `invalid`（第 1 行）容易误解：它传的是一个**格式合法但不存在**的 ID，期望**不返回错误**（第 10 行）。
+用例名字里的 `invalid`（第 1 行）容易误解：默认 ID 生成器（`GenerateInvalidVolumeID`）返回的是 `fake-vol-id`，这是一个非空、不存在的 ID，期望不返回错误（第 10 行）。
 
-**这条检查挑出过大量驱动的 bug**。返回 `NotFound` 的驱动会在这里失败，测试信息是 `unexpected error code NotFound`，而实际行为是 provisioner 会一直重试删除。
+**这条检查挑出过大量驱动的 bug**：返回 `NotFound` 的驱动会在这里失败，测试信息是 `Unexpected error: ...`，附带驱动返回的 `NotFound` 原文；而实际行为是 provisioner 会一直重试删除。
 
 ## 二、怎么跑
 
@@ -132,11 +132,11 @@ sudo ./bin/csi-sanity \
 | `--csi.endpoint` | 驱动的 socket 地址 |
 | `--csi.mountdir` | 测试用的 target 路径，驱动会往这里挂 |
 | `--csi.stagingdir` | 测试用的 staging 路径，只在驱动声明了 Stage 能力时用 |
-| `--csi.testvolumesize` | 测试卷大小，默认 1GiB |
+| `--csi.testvolumesize` | 测试卷大小，默认 10GiB |
 
-**目录必须事先建好并给足权限**，因为有些驱动不会自己创建。如果 staging 目录不存在，声明了 `STAGE_UNSTAGE_VOLUME` 的驱动会在用例里失败，报错信息指向路径。
+**target 和 staging 目录不用预先建，而且不能预先建**：sanity 的 `Setup` 用 `os.Mkdir` 创建 `--csi.mountdir` 和 `--csi.stagingdir`（默认是 `$TMPDIR/csi-mount` 和 `$TMPDIR/csi-staging`），目录已存在会直接报错，用例结束时它再删掉。只有驱动跑在别的挂载命名空间、路径需要映射时，才用 `--csi.createmountpathcmd` 这类参数替掉默认行为。
 
-也可以分成 controller 和 node 两部分单独跑，用 `--csi.testnodevolumeattachlimit`、`--csi.testvolumeparameters` 这些参数控制。**只测 controller 时不需要 node 侧部署**，适合在 CI 里快速验证。
+也可以分开跑 controller 和 node 部分：`--csi.endpoint` 连驱动，`--csi.controllerendpoint` 单独指定 controller 端点，再用 Ginkgo 的 `--ginkgo.focus` 只跑某一组用例。另有一些开关控制附加检查，例如 `--csi.testnodevolumeattachlimit` 打开「超过 attach 上限返回失败」的用例，`--csi.testvolumeparameters` 指定 YAML 文件里的 StorageClass 参数。**只测 controller 时不需要跑 node 侧用例**，适合在 CI 里快速验证。
 
 ## 三、失败信息怎么读
 
@@ -166,11 +166,11 @@ Controller [Top Level]
 
 | 失败信息 | 说明 | 对应文章 |
 | --- | --- | --- |
-| `unexpected error code NotFound`（DeleteVolume） | 删不存在的卷返回了 `NotFound` | [04 篇](/posts/csi-04-create-delete/) |
+| `Unexpected error: ... rpc error: code = NotFound`（DeleteVolume） | 删不存在的卷返回了 `NotFound` | [04 篇](/posts/csi-04-create-delete/) |
 | `to equal ...` 且两个 ID 不同 | 重复创建返回了不同卷 | [04 篇](/posts/csi-04-create-delete/) |
-| `Expected ... to have code InvalidArgument` | 必填字段没校验 | [04 篇](/posts/csi-04-create-delete/) |
-| `Expected error, got nil` | 该报错时成功了 | 同上 |
-| Node 用例里 `FailedPrecondition` 相关 | Stage/Publish 顺序不对 | [06 篇](/posts/csi-06-node-mount/) |
+| `unexpected error: ...`，期望的码是 `InvalidArgument` | 必填字段没校验 | [04 篇](/posts/csi-04-create-delete/) |
+| `Expected an error to have occurred` | 该报错时成功了 | 同上 |
+| Node 用例里 `unexpected error: ...`，期望的码是 `FailedPrecondition` | 同一卷被单写者再次 Publish 到别处 | [06 篇](/posts/csi-06-node-mount/) |
 
 ## 四、两份驱动跑出来的差别
 
@@ -198,7 +198,7 @@ csi-sanity 只覆盖协议层，下面这些都不检查，只能自己测：
 | sidecar 集成 | 它不启动 sidecar | E2E 测试，或手工走一遍 [08 篇](/posts/csi-08-lifecycle/)的流程 |
 | 并发与竞争 | 用例是串行执行的 | 自己写并发压测 |
 | 崩溃恢复 | 不会重启驱动 | 杀掉容器，看 `state.json` 能否恢复 |
-| 大容量、配额 | 只用几百 MB 到 2Gi 的卷 | 单独测边界 |
+| 大容量、配额 | 默认测试卷是 10GiB，只会小范围调整 | 单独测边界 |
 | 拓扑正确性 | 不验证调度结果 | 用 `WaitForFirstConsumer` 的 StorageClass 走一遍 |
 
 **最重要的遗漏是并发**。[03 篇](/posts/csi-03-state/)讲的「两个同名 `CreateVolume` 并发」这种场景，csi-sanity 测不出来，因为它的用例是顺序执行的。写驱动时必须自己补并发测试。

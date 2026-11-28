@@ -11,7 +11,7 @@ description: "CSI 系列开篇。先分清树内卷、local-path-provisioner 和
 
 一个 Pod 的 `volumes` 里写了一个 `persistentVolumeClaim`，从 `kubectl apply` 到容器里能读写 `/data`，中间经过至少六方：apiserver 记下 PVC、external-provisioner 建出卷、调度器挑节点、external-attacher 把卷挂到节点、kubelet 把它挂进容器、CSI 驱动在每一步响应 gRPC 请求。
 
-这六方里只有最后一方是我们自己能写的。这个系列只读一份驱动：[`kubernetes-csi/csi-driver-host-path`](https://github.com/kubernetes-csi/csi-driver-host-path)，Kubernetes CSI 组织维护的示例驱动，驱动本体约 5000 行，CSI 规范里的方法基本都有实现。开篇先把「谁在什么时候调它」讲清楚，后面每一篇都在这张图上找位置。
+这六方里只有最后一方是我们自己能写的。这个系列主要读两份驱动，其中 [`kubernetes-csi/csi-driver-host-path`](https://github.com/kubernetes-csi/csi-driver-host-path) 是主线：Kubernetes CSI 组织维护的示例驱动，驱动本体约 5000 行，CSI 规范里的方法基本都有实现。开篇先把「谁在什么时候调它」讲清楚，后面每一篇都在这张图上找位置。
 
 本文基于 csi-driver-host-path 提交 `bfacf5a`（2026-11），sidecar 版本取自仓库里的 `deploy/kubernetes-latest`。
 
@@ -29,7 +29,7 @@ description: "CSI 系列开篇。先分清树内卷、local-path-provisioner 和
 前三条都不经过 gRPC，也没有 sidecar，所以它们不在这个系列的范围内。但有两个名字会反复出现，先把它们钉死：
 
 1. 原生 `hostPath` 卷和原生 `local` 卷都是 kubelet 内置的卷插件。区别在于 `local` 卷会写 `nodeAffinity`，调度器知道它属于哪个节点，Pod 不会被调度到别的节点上去；`hostPath` 没有这层约束。
-2. `local-path-provisioner` 常被当成「local PV 的动态供给器」，但它默认创建的是 **hostPath 类型的 PV**（源码里 `defaultVolumeType = "hostPath"`），只是顺手写好了 `nodeAffinity`。想拿到真正的 `local` 类型，得显式配置 `volumeType: local`。
+2. `local-path-provisioner` 常被当成「local PV 的动态供给器」，但它默认创建的是 **hostPath 类型的 PV**（源码里 `defaultVolumeType = "hostPath"`），只是顺手写好了 `nodeAffinity`。想拿到真正的 `local` 类型，得在 PVC 上标注 `volumeType: local`，或在 StorageClass 上标注 `defaultVolumeType: local`。
 
 之所以要花一节讲清这些，是因为驱动叫 `csi-driver-host-path`，它的卷目录也在宿主机上。**名字像、底层像，链路完全不一样**：这份驱动走的是完整的 CSI 流程，只是把「后端存储」换成了一个本地目录。
 
@@ -48,7 +48,7 @@ description: "CSI 系列开篇。先分清树内卷、local-path-provisioner 和
 | Plugin 能力 | controller、卷组快照、拓扑（默认开） | 只有 controller |
 | attach | 实现，默认关闭 | 完全没有 |
 | Stage、Unstage | 声明了 | 没有声明 |
-| 快照 | 复制卷内容 | tar 打包 |
+| 快照 | `cp`/`tar` 打成 `.snap` 文件 | `tar` 打包 |
 | 状态 | 本地 `state.json` | 无状态，信息编码在 volume ID 里 |
 
 后面每一篇都按同一顺序展开：先看规范要求什么，再看 hostpath 怎么做、nfs 怎么做，最后说差别说明了什么。第一个差别就在下一节：驱动被拆成两半之后，两份实现在部署上走向了两个方向。
@@ -57,7 +57,7 @@ description: "CSI 系列开篇。先分清树内卷、local-path-provisioner 和
 
 {{< figure src="/images/posts/csi/00-architecture.svg" link="/images/posts/csi/00-architecture.svg" caption="任意 CSI 驱动的通用形态，四个步骤：① sidecar watch apiserver 的对象变化；② 调驱动的 Controller 服务；③ kubelet 调驱动的 Node 服务；④ 驱动把请求翻译成对后端存储的操作（点击查看大图）" >}}
 
-CSI 规范把驱动要提供的能力分成三个 gRPC service，每个驱动都要同时实现它们：
+CSI 规范把驱动要提供的能力分成几个 gRPC service，最核心的是三个：
 
 1. `Identity`：回答「你是谁、你还活着吗、你支持哪些能力」。所有驱动都必须实现。
 2. `Controller`：建卷、删卷、快照、扩容、附着。这些操作管的是集群里的卷，整个集群只需要一份。
@@ -87,7 +87,7 @@ CSI 规范把驱动要提供的能力分成三个 gRPC service，每个驱动都
 | 1 | `kubectl apply` | 创建 PVC | apiserver 保存 PVC，状态 `Pending` |
 | 2 | `external-provisioner` | `CreateVolume` | 创建 PV，与 PVC 绑定 |
 | 3 | 创建引用它的 Pod | 调度器 `VolumeBinding` 检查 | Pod 绑定到某个节点 |
-| 4 | `external-attacher` | `ControllerPublishVolume` | 创建 `VolumeAttachment` 并标记为已附着（仅当驱动声明了这个能力） |
+| 4 | attach/detach 控制器创建 `VolumeAttachment`，`external-attacher` 消费它 | `ControllerPublishVolume` | 声明了能力才调 `ControllerPublishVolume`，没声明时 attacher 只把对象标成已附着 |
 | 5 | kubelet | `NodeStageVolume`、`NodePublishVolume` | 容器里出现挂载点 |
 | 6 | 删除 Pod | `NodeUnpublishVolume`、`NodeUnstageVolume` | 挂载点消失 |
 | 7 | 删除 PVC | `DeleteVolume` | 后端数据删除，PV 回收 |
@@ -120,7 +120,9 @@ spec:
 
 `provisioner`（第 6 行）必须等于驱动在 `CSIDriver` 对象里登记的名字 `hostpath.csi.k8s.io`，否则 provisioner 不会认领这个 PVC。`volumeBindingMode: Immediate`（第 8 行）表示 PVC 一创建就建卷；如果改成 `WaitForFirstConsumer`，第 2 步会推迟到 Pod 调度之后，让驱动知道卷要落在哪个节点上。
 
-**hostpath 默认没有开启 attach，所以第 4 步平时不会发生。** 部署清单里虽然有 `csi-attacher`，但驱动启动时没有传 `--enable-attach`，`ControllerGetCapabilities` 就不会返回 `PUBLISH_UNPUBLISH_VOLUME`，attacher 认为这个驱动不需要附着，既不创建 `VolumeAttachment`，也不会调用 `ControllerPublishVolume`。读代码时看到 `ControllerPublishVolume` 实现得很简单，原因就在这里，第 05 篇会展开。
+**hostpath 默认没有开启 attach，第 4 步只会留下一个标成已附着的 `VolumeAttachment`。** 部署清单里虽然有 `csi-attacher`，但驱动启动时没有传 `--enable-attach`，`ControllerGetCapabilities` 就不会返回 `PUBLISH_UNPUBLISH_VOLUME`；attacher 于是退回 trivial handler，只把对象状态改成已附着，不调用 `ControllerPublishVolume`。
+
+清单里的 `CSIDriver` 没写 `attachRequired`，这个字段默认就是 `true`，所以 attach/detach 控制器仍会为 PV 创建 `VolumeAttachment`。读代码时看到 `ControllerPublishVolume` 实现得很简单，原因就在这里，第 05 篇会展开。
 
 ## 五、这份部署为什么只有一个 Pod
 
@@ -181,7 +183,7 @@ spec:
 
 ## 七、系列路线
 
-后面九篇都按「规范怎么说 → hostpath 怎么做 → nfs 怎么做」的顺序展开：
+后面十篇都按「规范怎么说 → hostpath 怎么做 → nfs 怎么做」的顺序展开：
 
 1. [01 CSI 规范](/posts/csi-01-spec/)：能力协商决定了谁在什么时候调用你
 2. [02 驱动进程](/posts/csi-02-process/)：从命令行参数到 unix socket，再到自我介绍

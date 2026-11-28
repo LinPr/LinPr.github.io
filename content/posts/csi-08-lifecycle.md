@@ -58,13 +58,15 @@ spec:
   fsGroupPolicy: File
 ```
 
-四个字段各自的作用：
+三个字段各自的作用：
 
-1. `volumeLifecycleModes`（第 6–8 行）：支持持久卷和内联卷。没有 `Ephemeral`，Pod 里写 `csi:` 内联卷会被拒绝；
-2. `podInfoOnMount`（第 9 行）：为 `true` 时 kubelet 会把 Pod 的信息塞进 `VolumeContext`，供驱动在 Publish 时读取；
-3. `fsGroupPolicy: File`（第 10 行）：kubelet 会按 Pod 的 `fsGroup` 递归改卷的属主。设成 `None` 就不改。
+1. `volumeLifecycleModes`（第 7–9 行）：支持持久卷和内联卷。没有 `Ephemeral`，Pod 里写 `csi:` 内联卷会被拒绝；
+2. `podInfoOnMount`（第 10 行）：为 `true` 时 kubelet 会把 Pod 的信息塞进 `VolumeContext`，供驱动在 Publish 时读取；
+3. `fsGroupPolicy: File`（第 11 行）：kubelet 会按 Pod 的 `fsGroup` 递归改卷的属主。设成 `None` 就不改。
 
-**`CSIDriver` 必须存在**。kubelet 启动 CSI 插件时会先找这个对象，找不到就不认这个驱动，Pod 会卡在 `ContainerCreating` 并报 `driver name ... not found in the list of registered CSI drivers`。
+这里没写 `attachRequired`，它默认是 `true`，所以 attach/detach 控制器仍会为 PV 创建 `VolumeAttachment`（[00 篇](/posts/csi-00-journey/)看过这个默认值）。
+
+**`CSIDriver` 不存在时 kubelet 仍然会注册这个驱动**，只是按保守默认处理：只认 `Persistent` 卷，内联卷报 `volume mode ... not supported (no CSIDriver object)`，不加 Pod 信息，`fsGroupPolicy` 退回 `ReadWriteOnceWithFSType`。`pkg/volume/csi/csi_mounter.go` 里 `supportsVolumeLifecycleMode` 的注释写明了「CSIDriver is optional」。真正让 Pod 卡在 `ContainerCreating` 并报 `driver name ... not found in the list of registered CSI drivers` 的，是 kubelet 的插件注册没成功（registrar 没起来或 socket 路径对不上）。
 
 ## 二、第 1 步：PVC 创建，provisioner 建卷
 
@@ -76,9 +78,9 @@ spec:
 
 1. `name`：`pvc-<PVC 的 UID>`，由 provisioner 拼接，保证集群内唯一；
 2. `capacity_range.required_bytes`：`5 * 1024³`；
-3. `volume_capabilities`：从 PVC 的 `accessModes` 翻译过来，`ReadWriteOnce` → `SINGLE_NODE_WRITER`；
+3. `volume_capabilities`：从 PVC 的 `accessModes` 翻译过来。hostpath 声明了 `SINGLE_NODE_MULTI_WRITER`，所以 `ReadWriteOnce` → `SINGLE_NODE_MULTI_WRITER`；没声明这条能力的驱动才会翻译成 `SINGLE_NODE_WRITER`；
 4. `parameters`：StorageClass 里的参数，这里为空；
-5. `requisite` / `preferred`：`volumeBindingMode: Immediate` 时为空；`WaitForFirstConsumer` 时才有。
+5. `requisite` / `preferred`：`WaitForFirstConsumer` 时按调度器选中的节点生成；`Immediate` 时 provisioner 默认（`--immediate-topology`）也会聚合集群里所有注册了该驱动的节点拓扑填进去。
 
 **hostpath 做了什么**（[04 篇](/posts/csi-04-create-delete/)）：按名字查重 → 生成 UUID → `MkdirAll` 建目录 → 写 `state.json`。返回的 `VolumeId` 是那个 UUID，`CapacityBytes` 是 5Gi。
 
@@ -111,11 +113,11 @@ spec:
 
 **触发方**：调度器的 `VolumeBinding` 插件。它要做三件事：
 
-1. 找出这个 Pod 用到的所有 PVC（第 14–16 行）；
+1. 找出这个 Pod 用到的所有 PVC；
 2. 检查这些 PVC 的 PV 有没有拓扑限制。hostpath 声明了 `VOLUME_ACCESSIBILITY_CONSTRAINTS`，并且 `CreateVolume` 返回的 `AccessibleTopology` 只有当前节点，所以 PV 带了 `nodeAffinity`；
 3. 把拓扑约束转成节点筛选条件，Pod 只能调度到那个节点。
 
-**结果**：Pod 的 `spec.nodeName` 被写上，`VolumeAttachment` 对象还没创建（hostpath 没开 attach）。
+**结果**：Pod 的 `spec.nodeName` 被写上。hostpath 的 `CSIDriver` 没关 `attachRequired`，所以 attach/detach 控制器仍会创建 `VolumeAttachment`，只是 external-attacher 不调驱动（见下一步）。
 
 如果 StorageClass 是 `WaitForFirstConsumer`，**顺序反过来**：第 1 步延后到这里，调度器先挑节点，再带着 `requisite` 拓扑去调 `CreateVolume`。
 
@@ -123,7 +125,7 @@ spec:
 
 **触发方**：`external-attacher` watch 到 `VolumeAttachment`。
 
-这一步默认不发生。hostpath 没声明 `PUBLISH_UNPUBLISH_VOLUME`，attacher 不工作，所以没有 `VolumeAttachment` 对象。只有启动时加了 `--enable-attach`，才会出现：
+驱动没声明 `PUBLISH_UNPUBLISH_VOLUME` 时，attacher 启动时调 `ControllerGetCapabilities` 发现这一点，退回 trivial handler：只把 `VolumeAttachment` 标成已附着，不调驱动。此时对象存在但 `status.attached` 是 attacher 自己写上的，卷并没有真的附着到任何设备。只有驱动启动时加了 `--enable-attach`、声明了能力，attacher 才会真的调 `ControllerPublishVolume`：
 
 ```yaml {linenos=inline}
 # VolumeAttachment：attacher 创建，记录卷挂在哪个节点
@@ -140,7 +142,7 @@ status:
   attached: true
 ```
 
-`status.attached`（第 9 行）由 attacher 在 `ControllerPublishVolume` 成功之后写入。nfs 的情况更简单：它连这个方法都没有，部署里通常也不放 attacher。
+`status.attached`（第 12 行）由 attacher 写入；`metadata.name` 是 `volumeHandle`、驱动名、节点名三者拼接后的 SHA-256（`getAttachmentName`，`pkg/volume/csi/csi_attacher.go`），`VolumeAttachment` 对象本身由 kube-controller-manager 里的 attach/detach 控制器创建，attacher 只负责消费它。nfs 的情况更简单：它的 `ControllerPublishVolume` 返回 `Unimplemented`，`CSIDriver` 里写着 `attachRequired: false`，部署清单里干脆没有 `csi-attacher`。
 
 ## 五、第 4 步：kubelet 挂载
 
@@ -150,8 +152,8 @@ hostpath 声明了 `STAGE_UNSTAGE_VOLUME`，走两步（[06 篇](/posts/csi-06-n
 
 | 子步骤 | 调用 | 驱动做了什么 | 状态变化 |
 | --- | --- | --- | --- |
-| 4.1 | `NodeStageVolume` | 只把 staging 路径加进 `Staged` | `state.json` 的 `staged` 多一项 |
-| 4.2 | `NodePublishVolume` | bind mount 数据目录到 target | `published` 多一项，`nodeID` 写入 |
+| 4.1 | `NodeStageVolume` | 只把 staging 路径加进 `Staged` | `state.json` 的 `Staged` 多一项 |
+| 4.2 | `NodePublishVolume` | bind mount 数据目录到 target | `Published` 多一项，`NodeID` 写入 |
 
 nfs 没声明，只有一步：
 
@@ -159,7 +161,7 @@ nfs 没声明，只有一步：
 | --- | --- | --- |
 | 4.1 | `NodePublishVolume` | 直接 mount `server:/share/subdir` 到 target |
 
-完成之后 `state.json` 里这条记录长这样：
+完成之后 `state.json`（`Volumes` 数组里的一项）长这样：
 
 ```json {linenos=inline}
 // /csi-data-dir/state.json 里的一条记录
@@ -176,7 +178,7 @@ nfs 没声明，只有一步：
 }
 ```
 
-**结果**：容器里能看到 `/data`，`echo hello` 写进的是节点上的 `/var/lib/csi-hostpath-data/<volume-id>/a.txt`。
+**结果**：容器里能看到 `/data`，`echo hello` 写进的是节点上 `/csi-data-dir/<volume-id>/a.txt`，而 `/csi-data-dir` 挂的是宿主的 `/var/lib/csi-hostpath-data/`。
 
 ## 六、第 5 步：扩容到 8Gi
 
@@ -234,7 +236,7 @@ kubectl -n demo delete pvc data-5gi
 | t5 | 删 Pod | `NodeUnpublishVolume` + `NodeUnstageVolume` | `NodeUnpublishVolume` |
 | t6 | 删 PVC | `DeleteVolume` | `DeleteVolume` |
 
-两份驱动的接口数量差别是 **7 比 5**，差在 `NodeStageVolume`、`NodeUnstageVolume` 这两个（nfs 不需要），和 `NodeExpandVolume`（nfs 是 `Unimplemented`）。
+两份驱动在这条时间线上调的 RPC 数量是 **8 比 5**，差的三个是 `NodeStageVolume`、`NodeUnstageVolume`（nfs 不需要两级挂载）和 `NodeExpandVolume`（nfs 是 `Unimplemented`）。
 
 ## 十、registrar 在这条线上的位置
 
@@ -248,10 +250,10 @@ kubectl -n demo delete pvc data-5gi
             - --kubelet-registration-path=/var/lib/kubelet/plugins/csi-hostpath/csi.sock
 ```
 
-两个参数（第 3–4 行）：
+两个参数（第 4–5 行）：
 
-1. `--csi-address`：驱动自己的 socket，registrar 用它调 `GetPluginInfo` 和 `NodeGetInfo`；
-2. `--kubelet-registration-path`：**kubelet 能看到的那个路径**。registrar 把它写到 `/var/lib/kubelet/plugins_registry/<driver>-reg.sock`，kubelet 从这个目录发现插件，再按里面的路径去连驱动。
+1. `--csi-address`：驱动自己的 socket，registrar 用它调 `GetPluginInfo` 拿到驱动名；
+2. `--kubelet-registration-path`：**kubelet 能看到的那个路径**。registrar 在 `/registration/<driver>-reg.sock` 上提供服务（这个目录由 Pod 挂到宿主的 `/var/lib/kubelet/plugins_registry`），kubelet 的 plugin watcher 发现它后调用 `GetInfo`，拿到 `Endpoint` 就是这里的值，再去连驱动。
 
 **这两个路径必须落在同一个宿主目录上**，否则 registrar 注册的路径 kubelet 连不上。部署清单里 `registrar` 和 `hostpath` 两个容器都挂了 `socket-dir`（宿主路径 `/var/lib/kubelet/plugins/csi-hostpath`），就是为了这个。
 
@@ -268,17 +270,17 @@ spec:
   - name: hostpath.csi.k8s.io
     nodeID: node-1
     topologyKeys:
-    - kubernetes.io/hostname
+    - topology.hostpath.csi/node
 ```
 
-`topologyKeys`（第 8–9 行）来自 `NodeGetInfo` 返回的 `AccessibleTopology`。**调度器读这个对象来判断 PV 能不能落到某个节点**，所以拓扑键声明错了，Pod 会被调度到挂不上卷的节点。
+`topologyKeys`（第 10–11 行）就是 `NodeGetInfo` 返回的 `AccessibleTopology` 里 `Segments` 的键，kubelet 同时把这个键值写成 Node 的标签；external-provisioner 再从标签取值拼 `requisite`。**调度器不读 `topologyKeys`**，它判断的是 PV 上的 `nodeAffinity`；这个键声明错了，provisioner 生成的要求就落不到正确的节点上。
 
 ## 十一、这条时间线说明了什么
 
 三步之间没有直接调用关系，全靠 watch 和对象状态传递：
 
 1. **PVC → PV**：provisioner 例外地是「先有请求、再有对象」，但它的输入仍然是 watch 到的 PVC；
-2. **PV + Pod → 调度**：调度器读 PV 的 `nodeAffinity` 和 `CSINode` 的拓扑键，不读驱动的任何东西；
+2. **PV + Pod → 调度**：调度器读 PV 的 `nodeAffinity` 和 `CSINode` 里的卷数上限，不读驱动的任何东西；
 3. **Pod → 挂载**：kubelet 拿到 `spec.nodeName` 才开始挂，走的还是同一个 socket。
 
 **只要中间有一个对象没被正确写入，后面的步骤就不会发生**。排查时从 `kubectl describe pvc`、`kubectl describe pod`、`kubectl get volumeattachment`、`kubectl get csinode` 这几个对象往下看，比直接翻驱动日志快得多。

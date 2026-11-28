@@ -63,7 +63,7 @@ func main() {
 
 | 参数 | 默认值 | 影响 |
 | --- | --- | --- |
-| `--endpoint` | `unix:///tmp/csi.sock` | 监听地址。部署时通过 `CSI_ENDPOINT` 环境变量传成 `/csi/csi.sock`（第 7 行） |
+| `--endpoint` | `unix:///tmp/csi.sock` | 监听地址。部署时通过 `CSI_ENDPOINT` 环境变量传成 `unix:///csi/csi.sock`（第 7 行） |
 | `--drivername` | `hostpath.csi.k8s.io` | 必须和 `CSIDriver`、StorageClass 里的名字一致，否则 provisioner 不认领 PVC（第 8 行） |
 | `--nodeid` | 空 | `NodeGetInfo` 返回的节点名，**必填**，空值会让启动失败；部署时取自 `spec.nodeName`（第 10 行） |
 | `--statedir` | `/csi-data-dir` | 状态文件与卷数据的根目录（第 9 行） |
@@ -112,9 +112,9 @@ func NewHostPathDriver(cfg Config) (*hostPath, error) {
 
 1. 校验三个必填项（第 3–13 行）。`DriverName`、`NodeID`、`Endpoint` 缺任何一个都没有意义，所以直接报错退出；
 2. 建好状态目录（第 15 行）。`0750` 是硬编码的，因为卷数据会落在这个目录下，不能让其他用户读；
-3. 打开 `state.json`（第 22 行）。这一步会读盘、解析 JSON，文件不存在就创建一个空的。
+3. 打开 `state.json`（第 22 行）。这一步会读盘、解析 JSON，文件不存在就当成空状态，第一次写盘时才创建文件。
 
-注意第 26–29 行：驱动对象里只有 `config` 和 `state` 两个字段。**没有缓存、没有连接池、没有 informer 客户端**——这是 CSI 驱动和 Kubernetes 控制器最大的区别：它不需要连 apiserver。
+注意第 26–29 行：构造函数只填 `config` 和 `state` 两个字段。**没有缓存、没有连接池、没有 informer 客户端**——这是 CSI 驱动和 Kubernetes 控制器最大的区别：它不需要连 apiserver。
 
 ## 四、一个 socket 挂五个 service
 
@@ -137,7 +137,7 @@ func (hp *hostPath) Run(stopCh <-chan os.Signal) error {
 }
 ```
 
-第 8 行的五个 `hp` 值得停一下：同一个对象同时作为 Identity、Controller、Node、GroupController 四个 service 的实现传进去。**驱动只是把接口实现挂在同一个结构体上**，不需要为每个 service 单独起进程或单开端口。
+第 8 行的四个 `hp` 值得停一下：同一个对象同时作为 Identity、Controller、Node、GroupController 四个 service 的实现传进去。**驱动只是把接口实现挂在同一个结构体上**，不需要为每个 service 单独起进程或单开端口。
 
 真正的注册发生在 `serve` 里：
 
@@ -201,6 +201,6 @@ func (s *nonBlockingGRPCServer) serve(ep string, ids csi.IdentityServer, cs csi.
 
 `Stop` 走的是 `GracefulStop`：先停止接受新连接，等正在处理的请求结束，再关掉监听。`serve` 里保存的 `cleanup` 会在最后删掉 socket 文件。
 
-还有一个 `ForceStop`，直接 `server.Stop()`，不等在途请求。它只在测试里用，正常运行用不到。
+还有一个 `ForceStop`，直接 `server.Stop()`，不等在途请求。仓库里没有它的调用点，正常运行和测试都走 `Stop`。
 
 到这里，驱动已经能起来、能被连上、能回答「我是谁」了。但 `GetPluginInfo` 之外的接口一旦被调用，都会碰到同一个东西：驱动记不记得自己建过哪些卷。下一篇看它在磁盘上存了什么。
