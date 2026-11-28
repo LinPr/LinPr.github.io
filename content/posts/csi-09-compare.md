@@ -150,7 +150,7 @@ hostpath 是官方示例，README 开头就写着「should not be used as an exa
 2. **能力检查放在 Controller 方法第一行**。每个方法开头 `validateControllerServiceRequest`，一眼看出它属于哪条能力；
 3. **错误码逐条对照规范**。hostpath 的每个 `status.Error` 都能在规范里找到依据，这份对照关系本身就是文档；
 4. **`endpoint.Listen` 先删旧 socket**。容器重启时不做这一步会 `address already in use`；
-5. **`VolumeLocks` 的 `TryAcquire` + `defer Release` 模式**。nfs 用二十行实现的按卷锁，可以直接搬。
+5. **`VolumeLocks` 的 `TryAcquire` + `defer Release` 模式**。nfs 用二十多行实现的按卷锁，可以直接搬。
 
 ## 六、选型建议
 
@@ -166,4 +166,4 @@ hostpath 是官方示例，README 开头就写着「should not be used as an exa
 
 **共同的第一步是同一个**：先把能力表定下来。声明哪些能力，就决定了你要实现哪些方法、哪些 sidecar 会工作、kubelet 走哪条路径。**能力表定了，代码结构基本就定了**——这也是为什么[01 篇](/posts/csi-01-spec/)要把它放在最前面。
 
-下一节用 `csi-sanity` 验收这两份驱动，看规范检查器会挑出哪些毛病。
+下一篇用 `csi-sanity` 验收这两份驱动，看规范检查器会挑出哪些毛病。

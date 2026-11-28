@@ -19,9 +19,9 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 
 | service | 检查内容 | 举例 |
 | --- | --- | --- |
-| Identity | 能力声明、`GetPluginInfo` 的 `name`、`Probe` 语义 | 返回的 `name` 不能为空，且符合 DNS 子域名格式 |
+| Identity | 能力声明、`GetPluginInfo` 的 `name`、`Probe` 语义 | 返回的 `name` 长度 2–63，以字母开头和结尾，只含字母、数字、`-`、`.`、`_` |
 | Controller | 每个方法的必填字段、错误码、幂等 | 缺 `name` 返回 `InvalidArgument`；同名同容量重复创建返回同一个卷 |
-| Node | 路径校验、重复调用、单节点单写者冲突 | 同一卷换 target 再 Publish 返回 `FailedPrecondition` |
+| Node | 路径校验、重复调用、单节点单写者冲突 | 声明了 `SINGLE_NODE_MULTI_WRITER` 时，同一卷换 target 再 Publish 返回 `FailedPrecondition` |
 
 **它检查的是行为和返回码，不检查实现**。你的驱动内部用什么锁、状态存哪里，它不关心；它只关心「同一个请求发两次，第二次返回什么」。
 
@@ -98,7 +98,7 @@ description: "规范里的幂等、必填字段、错误码这些要求，靠读
 		})
 ```
 
-用例名字里的 `invalid`（第 1 行）容易误解：默认 ID 生成器（`GenerateInvalidVolumeID`）返回的是 `fake-vol-id`，这是一个非空、不存在的 ID，期望不返回错误（第 10 行）。
+用例名字里的 `invalid`（第 2 行）容易误解：默认 ID 生成器（`GenerateInvalidVolumeID`）返回的是 `fake-vol-id`，这是一个非空、不存在的 ID，期望不返回错误（第 11 行）。
 
 **这条检查挑出过大量驱动的 bug**：返回 `NotFound` 的驱动会在这里失败，测试信息是 `Unexpected error: ...`，附带驱动返回的 `NotFound` 原文；而实际行为是 provisioner 会一直重试删除。
 
@@ -111,14 +111,14 @@ csi-sanity 是一个可执行程序，连驱动的 socket：
 git clone https://github.com/kubernetes-csi/csi-test.git
 cd csi-test
 make
-./bin/csi-sanity --version
+./cmd/csi-sanity/csi-sanity --version
 ```
 
 跑之前需要一个能连上的驱动端点。最简单的方式是把 hostpath 的 socket 暴露到宿主机：
 
 ```bash {linenos=inline}
 # 在部署了 hostpath 的节点上，把 socket 路径指过去
-sudo ./bin/csi-sanity \
+sudo ./cmd/csi-sanity/csi-sanity \
   --csi.endpoint=unix:///var/lib/kubelet/plugins/csi-hostpath/csi.sock \
   --csi.mountdir=/tmp/csi-sanity-mount \
   --csi.stagingdir=/tmp/csi-sanity-staging \

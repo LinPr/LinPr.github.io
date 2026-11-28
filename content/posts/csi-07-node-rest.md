@@ -6,10 +6,10 @@ tags: ["kubernetes", "csi", "存储", "NodeGetInfo", "NodeGetVolumeStats", "卷�
 categories: ["Kubernetes"]
 series: ["csi"]
 author: "LinPr"
-description: "节点侧除了 Stage 和 Publish，还有五组接口：块设备发布、能力声明、拓扑上报、用量统计和卷健康。它们大多只被 kubelet 定期调用，返回值直接决定调度和驱逐行为。本文拆开 hostpath 的实现，对照 nfs 的极简版本，说明每条能力声明分别被谁消费。"
+description: "节点侧除了 Stage 和 Publish，还有六组接口：块设备发布、能力声明、拓扑上报、用量统计、卷健康和节点扩容。它们大多只被 kubelet 定期调用，返回值分别影响调度、指标和 Pod 状态。本文拆开 hostpath 的实现，对照 nfs 的极简版本，说明每条能力声明分别被谁消费。"
 ---
 
-[上一篇](/posts/csi-06-node-mount/)讲完了挂载的两步。节点侧还有五组接口，它们平时不参与挂载，但每一个都在影响集群行为：**能力表决定 kubelet 走哪条路径，拓扑决定 Pod 能被调度到哪个节点，统计进入 summary API 和指标，健康写回 Pod 状态。**
+[上一篇](/posts/csi-06-node-mount/)讲完了挂载的两步。节点侧还有六组接口，它们平时不参与挂载，但每一个都在影响集群行为：**能力表决定 kubelet 走哪条路径，拓扑决定 Pod 能被调度到哪个节点，统计进入 summary API 和指标，健康写回 Pod 状态。**
 
 这一篇把它们放在一起看，因为实现都很短，值得花时间的是「谁在消费返回值」。
 
@@ -45,7 +45,7 @@ description: "节点侧除了 Stage 和 Publish，还有五组接口：块设备
 
 1. **类型必须匹配**（第 3–4 行）。建卷时是 `MountAccess`，就不能当块设备发布；
 2. **源是 loop 设备**（第 10 行），不是目录。`createVolume` 建块卷时用 `fallocate` 造了个文件，再 `AttachFileDevice` 把它关联到 loop 设备；
-3. **target 是文件**（第 15–20 行的 `makeFile`），不是目录；
+3. **target 是文件**（第 18 行的 `makeFile`），不是目录；
 4. **挂载选项仍然是 `bind`**（[06 篇](/posts/csi-06-node-mount/)看过），因为 loop 设备本身已经是一个块设备，bind 到 Pod 的 `/dev/xxx` 即可。
 
 块设备在 Pod 里长这样：
@@ -141,7 +141,7 @@ func (hp *hostPath) NodeGetInfo(ctx context.Context, req *csi.NodeGetInfoRequest
 	}
 ```
 
-**每次调用返回不同的随机数**（第 2–4 行）。代码注释只写了行为，没写理由；从效果看，它让 `maxVolumesPerNode` 在每次 `NodeGetInfo` 时都变化，可以用来观察 kubelet 后续是否重新读取这个值，而不是一直用注册时的那一份。
+**每次调用返回不同的随机数**（第 3–4 行）。代码注释只写了行为，没写理由；从效果看，它让 `maxVolumesPerNode` 在每次 `NodeGetInfo` 时都变化，可以用来观察 kubelet 后续是否重新读取这个值，而不是一直用注册时的那一份。
 
 nfs 的 `NodeGetInfo` 只返回 `NodeId`：
 
@@ -183,7 +183,7 @@ func (ns *NodeServer) NodeGetInfo(_ context.Context, _ *csi.NodeGetInfoRequest) 
 }
 ```
 
-两组用量（第 9–19 行）：字节数和 inode 数。**inode 这一组不能省**——很多「磁盘没满但写不进去」的故障，就是 inode 用完了。这两组数进入 summary API 和 `kubelet_volume_stats_*` 指标。
+两组用量（第 8–20 行）：字节数和 inode 数。**inode 这一组不能省**——很多「磁盘没满但写不进去」的故障，就是 inode 用完了。这两组数进入 summary API 和 `kubelet_volume_stats_*` 指标；驱逐读的是 kubelet 本地卷的统计，不经过这里。
 
 底层是 `fs.Info`：
 
@@ -196,7 +196,7 @@ func getPVStats(volumePath string) (available int64, capacity int64, used int64,
 
 直接调 `k8s.io/kubernetes/pkg/volume/util/fs`（第 3 行）。**这是 kubelet 自己的统计实现**，所以 hostpath 报出来的数字和 kubelet 统计节点文件系统用的是同一份代码。真实驱动通常也复用它，避免统计口径不一致。
 
-nfs 在调 `fs.Info` 之前多了一层缓存：
+nfs 在真正跑 `statfs` 之前多了一层缓存：
 
 ```go {linenos=inline}
 // pkg/nfs/nodeserver.go
@@ -336,7 +336,7 @@ func (hp *hostPath) NodeGetStorageHealth(ctx context.Context, req *csi.NodeGetSt
 }
 ```
 
-**除了校验，什么都不做**（第 2–18 行）。因为 hostpath 的「扩容」在 controller 侧只是改了个数字，文件系统本来就没限制——`resize2fs` 那一步在目录卷上没有意义。
+**除了参数和类型校验，不碰文件系统**（第 2–18 行）。因为 hostpath 的「扩容」在 controller 侧只是改了个数字，文件系统本来就没限制——`resize2fs` 那一步在目录卷上没有意义。
 
 真实驱动的这一步是必需的：块设备扩容后必须 `resize2fs` 或 `xfs_growfs`，否则容器看到的还是旧大小。**`ControllerExpandVolume` 返回 `NodeExpansionRequired: true` 时，kubelet 才会走到这里**（[05 篇](/posts/csi-05-attach-snapshot-expand/)看过这个返回值）。
 
@@ -348,7 +348,7 @@ func (hp *hostPath) NodeGetStorageHealth(ctx context.Context, req *csi.NodeGetSt
 | `STAGE_UNSTAGE_VOLUME` | 声明 | 不声明 | 网络路径不需要两级挂载 |
 | `NodeGetInfo` 拓扑 | `topology.hostpath.csi/node` | 无 | NFS 卷所有节点可达 |
 | `NodeGetVolumeStats` | 直接 `fs.Info` | 带 10 分钟缓存 | 网络调用比本地贵 |
-| 卷健康 | 标记文件 + `healthctl` | 无 | 共享目录没有单卷故障概念 |
+| 卷健康 | 标记文件 + `healthctl` | `Unimplemented` | 共享目录没有单卷故障概念 |
 | `NodeExpandVolume` | 只校验类型 | `Unimplemented` | 目录没有配额 |
 
 三条规律：

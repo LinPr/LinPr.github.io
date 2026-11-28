@@ -66,7 +66,9 @@ spec:
 
 这里没写 `attachRequired`，它默认是 `true`，所以 attach/detach 控制器仍会为 PV 创建 `VolumeAttachment`（[00 篇](/posts/csi-00-journey/)看过这个默认值）。
 
-**`CSIDriver` 不存在时 kubelet 仍然会注册这个驱动**，只是按保守默认处理：只认 `Persistent` 卷，内联卷报 `volume mode ... not supported (no CSIDriver object)`，不加 Pod 信息，`fsGroupPolicy` 退回 `ReadWriteOnceWithFSType`。`pkg/volume/csi/csi_mounter.go` 里 `supportsVolumeLifecycleMode` 的注释写明了「CSIDriver is optional」。真正让 Pod 卡在 `ContainerCreating` 并报 `driver name ... not found in the list of registered CSI drivers` 的，是 kubelet 的插件注册没成功（registrar 没起来或 socket 路径对不上）。
+**`CSIDriver` 不存在时 kubelet 仍然会注册这个驱动**，只是按保守默认处理：只认 `Persistent` 卷，内联卷报 `volume mode ... not supported (no CSIDriver object)`，不加 Pod 信息，`fsGroupPolicy` 退回 `ReadWriteOnceWithFSType`。`pkg/volume/csi/csi_mounter.go` 的 `supportsVolumeLifecycleMode` 里注释写的是「Retrieve CSIDriver. It's not an error if the driver isn't found (CSIDriver is optional), but then only persistent volumes are supported.」。
+
+真正让 Pod 卡在 `ContainerCreating` 并报 `driver name ... not found in the list of registered CSI drivers` 的，是 kubelet 的插件注册没成功（registrar 没起来或 socket 路径对不上）。
 
 ## 二、第 1 步：PVC 创建，provisioner 建卷
 
@@ -84,7 +86,7 @@ spec:
 
 **hostpath 做了什么**（[04 篇](/posts/csi-04-create-delete/)）：按名字查重 → 生成 UUID → `MkdirAll` 建目录 → 写 `state.json`。返回的 `VolumeId` 是那个 UUID，`CapacityBytes` 是 5Gi。
 
-**nfs 做了什么**（同一篇）：按卷名加锁 → 校验参数 → 挂载 NFS 共享 → `MkdirAll` 建子目录 → 返回由 `server#share#subdir#uuid` 拼成的 ID。
+**nfs 做了什么**（同一篇）：校验参数白名单 → 按卷名加锁 → 挂载 NFS 共享 → `MkdirAll` 建子目录 → 返回由 `server#share#subdir#uuid` 拼成的 ID。
 
 **结果**：PV 被创建，`pv.spec.csi.volumeHandle` 就是驱动返回的 `VolumeId`，PVC 状态变成 `Bound`。
 
