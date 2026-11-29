@@ -3,7 +3,7 @@ title: 'csi 10 在线扩容：resizer、kubelet 与驱动的三方接力'
 date: 2026-11-29T01:40:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "扩容", "external-resizer", "kubelet", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "把 data-pg-0 从 5Gi 扩到 10Gi，沿着 apiserver 准入、external-resizer 的 ControllerExpandVolume、kubelet 的 NodeExpandVolume 走一遍，讲清 allocatedResourceStatuses 状态机如何在三方之间交接，以及失败后怎样把请求改回去。"

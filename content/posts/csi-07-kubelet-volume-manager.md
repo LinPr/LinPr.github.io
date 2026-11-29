@@ -3,7 +3,7 @@ title: 'csi 07 kubelet 的 VolumeManager：期望状态与实际状态'
 date: 2026-11-29T01:10:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "kubelet", "VolumeManager", "挂载"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "pg-0 在 node-1 上一直 ContainerCreating 的那段时间，kubelet 的 VolumeManager 在做什么。本篇按源码拆解 desiredStateOfWorld 与 actualStateOfWorld 的填充与比对、reconciler 的三条分支、VerifyControllerAttachedVolume 等的是哪个 node 字段、operationexecutor 的互斥与退避，以及 FailedMount 事件的两个来源。"

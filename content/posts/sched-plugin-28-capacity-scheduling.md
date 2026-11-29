@@ -3,7 +3,7 @@ title: 'scheduler-plugins 28 [out-of-tree] CapacityScheduling：调度器自己�
 date: 2026-11-19T12:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "ElasticQuota", "preemption"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "CapacityScheduling 用 ElasticQuota 的 min/max 实现租户间的资源借用与回收。本文从源码拆解插件内存里的用量记录 ElasticQuotaInfos 的维护方式、PreFilter 的两道配额检查、Reserve/Unreserve 计量、PostFilter 如何借用 in-tree 的 preemption.Evaluator 并改写受害者选择，以及 EventsToRegister 和 controller 写 status.used 的细节与坑。"

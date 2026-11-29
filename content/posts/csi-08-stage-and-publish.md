@@ -3,7 +3,7 @@ title: 'csi 08 NodeStage 与 NodePublish：两级挂载落到磁盘上是什么�
 date: 2026-11-29T01:20:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "NodeStage", "NodePublish", "mount"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "kubelet 的 MountDevice 与 SetUp 最终落到驱动的 NodeStageVolume 与 NodePublishVolume 上。本篇把 staging 路径、target 路径和两份 vol_data.json 用贯穿例子的真实值算出来，讲清 kubelet 传了哪些字段、hostpath 与 nfs 在节点上各自做了什么，以及在节点上用哪些命令能看见这些结果。"

@@ -3,7 +3,7 @@ title: 'scheduler-plugins 07 [in-tree] NodePorts：一张端口表和一个可�
 date: 2026-11-19T09:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodePorts", "hostPort", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodePorts 检查 Pod 的 hostPort 是否和节点上已有 Pod 冲突。本文拆解它从哪些容器收集端口、HostPortInfo 如何用 (hostIP, protocol, port) 三元组判冲突以及 0.0.0.0 的特殊语义、为什么冲突返回可被抢占解决的 Unschedulable，以及只在占用相同端口的 Pod 被删除时才唤醒的 QueueingHint。"

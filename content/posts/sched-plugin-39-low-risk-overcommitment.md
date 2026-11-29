@@ -3,7 +3,7 @@ title: 'scheduler-plugins 39 [out-of-tree] LowRiskOverCommitment：用 limit 和
 date: 2026-11-19T14:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "trimaran", "overcommitment"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "limit 之和超过节点容量，就是超卖。LowRiskOverCommitment 把风险拆成两部分：limit 超出容量的比例，以及实际负载越过已分配 request 的概率（用 Beta 分布矩匹配求得），再按权重合成、取 CPU 与内存中较差者。本文逐行拆解 PreScore、computeRisk 与 beta.go，推导公式，给出两节点算例，并讨论平滑窗口、条件概率和各种退化情形。"

@@ -3,7 +3,7 @@ title: 'scheduler-plugins 27 [out-of-tree] Coscheduling：用 Permit 把一组 P
 date: 2026-11-19T12:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "gang-scheduling", "podgroup"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "Coscheduling 是 scheduler-plugins 里的 gang 调度插件：用 PodGroup CRD 和 pod-group 标签把 Pod 编组，QueueSort 让同组 Pod 相邻出队，PreFilter 做四道前置检查，Permit 让已占好资源的 Pod 原地等齐 minMember，PostFilter 和 Unreserve 在失败时连坐整组。本文逐个拆解这些扩展点，讲清 PodGroup controller 的状态机，并与 in-tree 的 GangScheduling 做源码级对照。"

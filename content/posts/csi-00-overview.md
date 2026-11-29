@@ -3,7 +3,7 @@ title: 'csi 00 一块卷的一生：从 kubectl apply 到容器里的第一个�
 date: 2026-11-29T00:00:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "PV", "PVC", "sidecar", "kubelet"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "一个 StatefulSet 的 PVC 从 Pending 到被 postgres 写入第一个字节，要经过 PV 控制器、调度器、external-provisioner、AD 控制器、external-attacher、kubelet 和 CSI 驱动七方接力。本篇用 pg-0 这一个例子走完整条时间线，画出组件地图，并按源码说明这些组件为什么只通过 API 对象交接、每一次交接落在哪个字段或注解上。"
@@ -118,6 +118,8 @@ volumeBindingMode: Immediate
 3. hostpath 的卷是节点本地目录，`NodeGetInfo` 报告 `topology.hostpath.csi/node` 拓扑，卷只能在建它的节点上用。nfs 不报告拓扑，卷在任何节点都能挂。
 
 这三处差异都不是 Kubernetes 猜出来的，而是驱动通过 CSIDriver 对象和 capability 声明出来的。它们正是 01 篇的主题。两个例子定下之后，下一节按时间顺序看 `pg-0` 的卷到底经历了什么。
+
+系列只用这两个驱动，是因为它们都在 CSI 之内。同一个集群里常见的另外两类目录——Pod 里的 `volumes.hostPath`、in-tree `local` PV 与给它做动态供给的 local-path-provisioner——都不经过 CSI，01 篇 1.3 节用三条判据把它们分开，避免把「动态供给」和「CSI」当成一回事。
 
 ## 二、时间线：pg-0 的十几秒
 

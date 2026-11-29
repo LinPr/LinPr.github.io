@@ -3,7 +3,7 @@ title: 'scheduler-plugins 21 [in-tree] GangScheduling：整组调度的放行条
 date: 2026-11-19T11:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "gang-scheduling", "podgroup", "workload"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "GangScheduling 是 kube-scheduler 内置的 all-or-nothing 插件。本文从 Pod 的 spec.schedulingGroup 与 PodGroup API 讲起，拆解它在 PreEnqueue 上的 quorum gate、HierarchyTracker 计数树、PlacementFeasible 的三种返回值，以及它所依托的 PodGroup 调度周期：整组出队、逐 Pod 试放、在 snapshot 里 assume、失败整体回滚。"

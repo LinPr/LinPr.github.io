@@ -3,7 +3,7 @@ title: 'scheduler-plugins 14 [in-tree] InterPodAffinity：三张拓扑计数表�
 date: 2026-11-19T10:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "InterPodAffinity", "Pod亲和", "调度插件"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "InterPodAffinity 实现 Pod 间亲和与反亲和。本文从源码拆解三张拓扑计数表、Filter 的三道检查与状态码、亲和不可抢占的原因、hostname 快速路径、Score 的双向累加与 hardPodAffinityWeight，以及它的性能开销。"

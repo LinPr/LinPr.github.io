@@ -3,7 +3,7 @@ title: 'scheduler-plugins 18 [in-tree] DefaultPreemption：用模拟换一个提
 date: 2026-11-19T11:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "preemption", "PodDisruptionBudget", "优先级"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "DefaultPreemption 是默认 Profile 里唯一会驱逐别人的插件。本文沿 PostFilter 的完整调用链拆解通用的 preemption.Evaluator：资格检查、只在 Unschedulable 节点上找候选、按比例抽样、SelectVictimsOnNode 的「全移除再逐个放回」、PDB 违反计数、候选节点的五级排序、nominatedNodeName 的写入与清空，以及异步抢占如何用 PreEnqueue 挡住抢占者。"

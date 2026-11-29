@@ -3,7 +3,7 @@ title: 'scheduler-plugins 06 [in-tree] NodeAffinity：三段 AND 与一个能缩
 date: 2026-11-19T09:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodeAffinity", "nodeSelector", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeAffinity 把 nodeSelector、required/preferred 节点亲和和调度器级的 addedAffinity 合在一个插件里。本文按源码拆解它的 AND/OR 语义、PreFilter 如何从 metadata.name 推导 PreFilterResult、Filter 为什么一律返回不可抢占的状态码、Score 的权重求和与归一化，以及只在标签从不匹配变为匹配时才唤醒 Pod 的 QueueingHint。"

@@ -3,7 +3,7 @@ title: 'scheduler-plugins 22 [in-tree] TopologyPlacementGenerator：让整组 Po
 date: 2026-11-19T11:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "topology-aware-scheduling", "podgroup", "placement"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "TopologyPlacementGenerator 是 PlacementGenerate 扩展点上唯一的 in-tree 插件：它按 PodGroup 声明的拓扑标签把节点切成若干候选 placement，让整组 Pod 只在同一个 rack 或 zone 里试放。本文拆解 placement 的数据结构、已调度 Pod 如何锁定域、多个生成插件的笛卡尔积合并、snapshot 如何限定节点集合，以及调度器在多个 placement 之间搜索的上限公式。"

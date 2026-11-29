@@ -3,7 +3,7 @@ title: 'scheduler-plugins 11 [in-tree] VolumeBinding：把选 PV 推迟到选节
 date: 2026-11-19T09:50:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "存储", "csi", "WaitForFirstConsumer"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "VolumeBinding 让 PVC 的绑定与动态供给等到 Pod 选定节点之后再做，是唯一横跨调度周期和绑定周期的存储插件。本文按 PreFilter、Filter、Score、Reserve、PreBind、Unreserve 的顺序拆解它的源码：PVC 分类、静态 PV 匹配、selected-node 注解、CSIStorageCapacity 容量检查、Score 的 shape、assume cache 的版本号语义，以及它与 PV 控制器、external-provisioner 的接力。"

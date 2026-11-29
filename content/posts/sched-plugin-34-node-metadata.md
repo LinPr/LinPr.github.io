@@ -3,7 +3,7 @@ title: 'scheduler-plugins 34 [out-of-tree] NodeMetadata：把一个节点 label 
 date: 2026-11-19T13:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "scoring"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeMetadata 读取节点上的一个 label 或 annotation，按数值高低或时间新旧给节点打分，用来表达成本、硬件代际、维护时间之类的软偏好。本文拆解它的参数与校验、数值和时间戳两条解析路径、为无效数据预留 0 分的归一化算法，并给出带数字的算例和只有读代码才能发现的截断、溢出与 label 格式限制。"

@@ -3,7 +3,7 @@ title: 'scheduler-plugins 24 [in-tree] DefaultBinder：一次 POST 收尾整条�
 date: 2026-11-19T12:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "binding", "assume cache"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "DefaultBinder 只有一个 Bind 方法：构造 v1.Binding，POST 到 pods/binding 子资源。真正值得读的是它所在的绑定周期：assume 如何让调度与绑定解耦、绑定 goroutine 里各步的失败如何回滚、API Server 端 binding 子资源做了哪些检查、SchedulerAsyncAPICalls 的 API dispatcher 如何合并同一 Pod 的调用，以及怎样用 extender 或自定义 Bind 插件替换它。"

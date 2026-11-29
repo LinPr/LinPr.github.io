@@ -3,7 +3,7 @@ title: 'csi 09 卷在用的时候：容量统计、健康检查与节点故障'
 date: 2026-11-29T01:30:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "kubelet", "健康检查", "attacher", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "pg-0 跑起来之后，kubelet 仍然每分钟向驱动要一次容量，按周期探测卷健康，调度器盯着 CSINode 上的卷数上限，AD 控制器则在节点失联时数着六分钟。本篇按源码讲清这四条周期链路各自由谁驱动、写进哪个对象，以及 requiresRepublish 怎样让 NodePublish 反复执行。"

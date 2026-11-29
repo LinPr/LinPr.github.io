@@ -3,7 +3,7 @@ title: 'scheduler-plugins 01 [in-tree] SchedulingGates：在排队之前拦住 P
 date: 2026-11-19T08:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "SchedulingGates", "PreEnqueue", "调度队列"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "SchedulingGates 是默认 Profile 里第一个插件，只实现 PreEnqueue：spec.schedulingGates 非空的 Pod 连 activeQ 都进不去。本文从插件的 20 行代码出发，拆开调度队列里 PreEnqueue 的调用位置、gated entity 在 unschedulableEntities 里如何被跳过、gate 删光后 Pod 怎么回到队列，以及 API Server 对 schedulingGates 只减不增的校验规则。"

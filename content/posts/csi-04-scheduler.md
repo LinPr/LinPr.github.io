@@ -3,7 +3,7 @@ title: 'csi 04 调度器怎么替卷选节点'
 date: 2026-11-29T00:40:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "调度器", "VolumeBinding", "CSIStorageCapacity", "拓扑"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "pg-0 从 Pending 到分到 node-1，中间是 kube-scheduler 的四个与存储有关的插件。本篇按源码讲清 PreFilter 为什么不为未绑定的 PVC 挡路、Filter 在 node-1 与 node-2 上各读了哪些对象、selected-node 为什么到 PreBind 才写进 apiserver，以及 PreBind 等待期间 provisioner 失败会怎样让调度重来。"

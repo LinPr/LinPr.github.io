@@ -3,7 +3,7 @@ title: 'csi 01 CSI 规范长什么样：三个 service 与 sidecar 模式'
 date: 2026-11-29T00:10:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "sidecar", "CSIDriver", "capability"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "CSI 规范只定义三个 gRPC service，不规定谁来调用它们；把 RPC 接到 Kubernetes 上的是 external-provisioner、attacher、resizer、snapshotter、node-driver-registrar 这些 sidecar。本篇列清每个 RPC 的调用方，说明 plugin、controller、node 三层 capability 分别被哪个组件读取、改变了什么行为，再用 CSIDriver 对象的字段解释 hostpath 与 nfs 的部署形态为什么不同。"
@@ -84,7 +84,53 @@ hostpath 的 controller 端和 node 端跑在同一个进程里，共用 `/csi/c
 
 前两组只能靠驱动自己的测试或 csi-sanity 覆盖（14 篇）。**「驱动实现了但 Kubernetes 不调用」是符合规范的**，规范只要求驱动如实报告能力。
 
-### 1.3 对照：hostpath 与 nfs 实现了哪些
+### 1.3 四种把目录挂进 Pod 的做法：哪些在 CSI 之外
+
+1.2 节的调用方表有一个前提：存储由 CSI 驱动提供。同一个集群里往往还有另外三类目录，它们在 `kubectl get pvc` 和 `describe pod` 里的样子和 CSI 卷很像，走的却是完全不同的路径，分不清就会找错组件。四种做法对照如下：
+
+| 做法 | 谁创建 PV | 谁在节点上挂载 | attach / 快照 / 扩容 | 典型用途 |
+| --- | --- | --- | --- | --- |
+| Pod 里的 `volumes.hostPath` | 没有 PV，也不需要 PVC | kubelet 的 hostPath 插件直接 bind | 都没有 | 把节点的 socket、日志目录塞进容器 |
+| in-tree `local` PV | 管理员手写，只有静态供给 | kubelet 的 local 插件 | 都没有 | 本地 SSD 上的数据库目录 |
+| local-path-provisioner | 它自己动态创建 `local` 或 `hostPath` 类型的 PV | 同上 | 都没有 | k3s、Rancher 的默认 StorageClass |
+| CSI 驱动（本系列的 hostpath、nfs） | external-provisioner 调 `CreateVolume` | kubelet 调 `NodeStageVolume` / `NodePublishVolume`，由驱动执行 | 取决于能力声明 | 云盘、网络存储、需要快照与扩容 |
+
+判别一个方案是不是 CSI，用三条判据就够，三项都不满足的一定不是：
+
+1. `kubectl get csidriver` 里有没有对应名字。有 `CSIDriver` 对象，说明 kubelet 和调度器会按它调整行为。
+2. StorageClass 的 `provisioner` 是不是 `<驱动名>.csi.k8s.io` 这种形态。`rancher.io/local-path` 是 provisioner 的名字，后面没有 gRPC 服务。
+3. 节点上有没有这个驱动的 `csi.sock` 和 registrar。
+
+前两种最容易被误认。`volumes.hostPath` 不经过 PV 和 PVC，Pod 里直接写节点路径，kubelet 的 hostPath 插件 bind 一次就算挂好，调度器完全不知道这件事，所以同一份清单换到别的节点上读到的可能是另一份数据。in-tree `local` PV 要正规得多，它是真正的 PV，只是由 kubelet 的 local 插件挂载，校验时强制要求节点亲和：
+
+```go {linenos=inline}
+// pkg/apis/core/validation/validation.go
+			if pv.Spec.Local != nil {
+				if pv.Spec.NodeAffinity == nil {
+					allErrs = append(allErrs, field.Required(fldPath.Child("nodeAffinity"), "Local volume requires node affinity"))
+				}
+				allErrs = append(allErrs, ValidateLocalVolumeSource(&pv.Spec.Local.LocalVolumeSource, fldPath)...)
+```
+
+插件侧的入口也只有 PV 这一条（`pkg/volume/local/local.go` 的 `CanSupport` 判断 `spec.PersistentVolume.Spec.Local != nil`），没有 PVC 就直接返回 false。也就是说 **local PV 只能由管理员手工创建**，PVC 再多也变不出新 PV，这正是 local-path-provisioner 存在的理由。
+
+local-path-provisioner 不是 CSI 驱动，它补的是「动态供给」这一环。它用 `sig-storage-lib-external-provisioner` 实现了一个 external provisioner，provisioner 名默认是 `rancher.io/local-path`（`main.go` 的 `DefaultProvisionerName`），收到 PVC 后按节点上配置的目录规则算出路径，创建一块 `local` 或 `hostPath` 类型的 PV，节点亲和取 `kubernetes.io/hostname` 标签（`provisioner.go` 的 `createPersistentVolumeSource` 与 `nodeAffinity` 段），目录本身交给一个 helper Pod 跑脚本创建。它的 StorageClass 只需要一个参数：
+
+```yaml {linenos=inline}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-path
+provisioner: rancher.io/local-path
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+```
+
+第 5 行的 provisioner 名不带 `.csi.k8s.io`，集群里也就没有对应的 `CSIDriver`，kubelet 走的是 local 插件而不是 CSI 插件。第 7 行的 `WaitForFirstConsumer` 和 CSI 的延迟绑定是同一个原因：生成的 PV 带节点亲和，只有先选出节点才知道目录该建在哪台机器上。它的能力边界很窄——没有 attach、没有快照、没有扩容，Pod 也只能落在数据所在的节点。
+
+把这四种放在一起，能分开两件经常被混为一谈的事：**动态供给是 external provisioner 这个模式的能力，不是 CSI 的特性**；CSI 规定的是节点侧与控制器侧的 gRPC 协议，谁实现它谁就能被 kubelet 和 sidecar 调用。本系列后面只用两个 CSI 驱动，因为它们才涉及 gRPC、capability 和 sidecar 的协作；选存储或写驱动时，用上面三条判据先分清在 CSI 之内还是之外，再决定去看哪一部分源码。
+
+### 1.4 对照：hostpath 与 nfs 实现了哪些
 
 1.2 节的表是调用方视角。反过来看，两个驱动实际实现的方法子集不同，下表列出差别（没列出的方法两者都实现了）：
 

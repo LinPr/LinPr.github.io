@@ -3,7 +3,7 @@ title: 'scheduler-plugins 16 [in-tree] NodeDeclaredFeatures：让调度器知道
 date: 2026-11-19T10:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodeDeclaredFeatures", "版本偏差", "调度插件"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeDeclaredFeatures 让 kubelet 声明自己支持的特性，调度器从 Pod spec 推断所需特性并做子集判断，避免版本偏差期间把新特性 Pod 放到旧节点。本文拆解特性注册表与位图、MaxVersion，以及配套的 kubelet 与 apiserver 准入检查。"

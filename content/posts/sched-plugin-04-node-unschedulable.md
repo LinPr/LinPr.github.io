@@ -3,7 +3,7 @@ title: 'scheduler-plugins 04 [in-tree] NodeUnschedulable：cordon 在调度器�
 date: 2026-11-19T08:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodeUnschedulable", "cordon", "污点"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "kubectl cordon 只改了 Node 的 spec.unschedulable 一个字段，NodeUnschedulable 插件负责让调度器尊重它，而容忍 node.kubernetes.io/unschedulable 污点的 Pod 可以例外。本文拆开插件的 Filter 判定、QueueingHint 如何识别 uncordon、spec 字段与 node-lifecycle-controller 补上的同名污点之间的时间差，以及 kubelet 为什么不检查这个字段。"

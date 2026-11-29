@@ -3,7 +3,7 @@ title: 'csi 12 删除与回收：finalizer 怎么保证顺序'
 date: 2026-11-29T02:00:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "finalizer", "回收策略", "attacher", "provisioner"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "把 demo 里的 pg 删掉，观察同一个 StatefulSet 的卷怎样从节点上拆下来、从 apiserver 里解除附着、最后被驱动删掉。本篇按源码讲清 kubelet 的 TearDownAt 与 UnmountDevice、AD 控制器与 external-attacher 的 detach、StatefulSet 的 PVC 保留策略、pvc-protection 与 pv-protection 两个 finalizer、external-provisioner 的 finalizer 与 shouldDelete，以及 hostpath 和 nfs 的 DeleteVolume 为什么一个删目录、一个还能保留数据。"

@@ -3,7 +3,7 @@ title: 'csi 13 排障：从现象倒推卡在哪一环'
 date: 2026-11-29T02:10:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "排障", "事件", "日志", "调度器"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "存储故障的现象大多相似：PVC Pending、Pod ContainerCreating、删除卡住。本篇按「现象 → 先看哪个对象 → 哪个组件的日志 → 源码里哪条分支产生这条消息」的顺序，把 PVC Pending 的五种原因、FailedScheduling 的存储消息、FailedAttachVolume 与多节点争抢、FailedMount 超时、驱动未注册、扩容与删除卡住的源码出处逐条对上，最后给出一张组件 × 日志位置 × 关键字的速查表。"

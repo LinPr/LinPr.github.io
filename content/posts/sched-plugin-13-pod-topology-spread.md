@@ -3,7 +3,7 @@ title: 'scheduler-plugins 13 [in-tree] PodTopologySpread：按拓扑域数数的
 date: 2026-11-19T10:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "PodTopologySpread", "拓扑分布", "调度插件"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "PodTopologySpread 按 zone、节点等拓扑域打散副本。本文从源码拆解 PreFilter 计数表与关键路径、skew 判定、minDomains 与节点包含策略、matchLabelKeys、默认约束、Score 算例和 AddPod/RemovePod。"

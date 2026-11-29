@@ -3,7 +3,7 @@ title: 'scheduler-plugins 03 [in-tree] NodeName：一个几乎从不生效的过
 date: 2026-11-19T08:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodeName", "PreFilterResult"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeName 检查 spec.nodeName 是否等于当前节点。但写了 nodeName 的 Pod 通常根本不进调度队列，它在调度器里真正生效的场景只有原地扩容被推迟的 Pod。本文拆开它的 PreFilterResult 如何缩小候选节点、被排除的节点为什么不能参与抢占、为什么有了 PreFilter 还要保留 Filter，以及它和 DaemonSet、kubelet 准入的关系。"

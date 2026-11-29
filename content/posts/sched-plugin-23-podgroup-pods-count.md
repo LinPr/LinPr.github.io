@@ -3,7 +3,7 @@ title: 'scheduler-plugins 23 [in-tree] PodGroupPodsCount：在可行的 placemen
 date: 2026-11-19T11:50:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "podgroup", "placement", "scoring"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "PodGroupPodsCount 是 PlacementScore 扩展点上的打分插件：在多个都满足 minCount 的候选 placement 之间，给能放下更多 Pod 的那个更高分。本文拆解它的打分与归一化公式、为什么分母用最大值而不是 minCount、为什么默认权重是 1、它和 NodeResourcesFit 的 MostAllocated 放置打分如何互相制衡，并给出一个带数字的完整算例。"

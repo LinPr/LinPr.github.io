@@ -3,7 +3,7 @@ title: 'scheduler-plugins 02 [in-tree] PrioritySort：一行比较函数决定�
 date: 2026-11-19T08:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "PrioritySort", "QueueSort", "PriorityClass"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "PrioritySort 是默认的 QueueSort 插件，只有一个 Less 方法：优先级高的先出队，相同优先级按入队时间先后。本文拆开 Less 的两个输入从哪里来：priority 由 Priority 准入插件根据 PriorityClass 在创建时写死，Timestamp 是入队时间而且会在失败后刷新；再看 Less 如何驱动 activeQ 和 backoffQ 两个堆、为什么所有 profile 必须共用一个 QueueSort，以及 preemptionPolicy: Never 的「插队不抢占」语义。"

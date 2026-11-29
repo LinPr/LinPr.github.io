@@ -3,7 +3,7 @@ title: 'csi 11 快照与克隆：snapshot-controller、csi-snapshotter 和 dataS
 date: 2026-11-29T01:50:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "快照", "external-snapshotter", "external-provisioner", "克隆"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "给 data-pg-0 打一个快照，再用它恢复出一块新卷，中间经过 snapshot-controller、csi-snapshotter、external-provisioner 和驱动四方交接。本篇按源码讲清 VolumeSnapshot 与 VolumeSnapshotContent 的绑定、readyToUse 和 restoreSize 从哪来、dataSource 怎么变成 CreateVolumeRequest 里的 VolumeContentSource，以及 hostpath 与 nfs 的快照实现为什么不同。"

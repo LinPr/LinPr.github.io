@@ -3,7 +3,7 @@ title: 'scheduler-plugins 40 [out-of-tree] Peaks：按功耗模型选边际功�
 date: 2026-11-19T14:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "trimaran", "energy"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "Peaks 是 Trimaran 中唯一以功耗为目标的插件：用 P(x)=K0+K1·e^(K2·x) 的功耗模型计算把 Pod 放上节点后的功耗跳变，跳变越小分越高。本文拆解功耗模型的加载、Score 的放大取整与反向归一化，推导曲线凹凸性决定装箱还是分散，并指出无模型、无指标、预测超载的节点在归一化后反而得满分。最后回顾整个系列。"

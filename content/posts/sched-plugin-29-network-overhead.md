@@ -3,7 +3,7 @@ title: 'scheduler-plugins 29 [out-of-tree] NetworkOverhead：按依赖的网络�
 date: 2026-11-19T12:50:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "network-aware", "score"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NetworkOverhead 读取 AppGroup 里的服务依赖和 NetworkTopology 里的 region/zone 代价矩阵，在 PreFilter 中为每个节点预先算出依赖的满足/违反数和累计网络代价，Filter 按多数票过滤，Score 把代价反转成分数。本文拆两个 CRD 的结构、weightsName 与代价表的查找、逐对判定规则，并用一个两级拓扑的算例算出每个节点的计数与得分。"

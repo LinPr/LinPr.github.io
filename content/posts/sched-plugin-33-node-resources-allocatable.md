@@ -3,7 +3,7 @@ title: 'scheduler-plugins 33 [out-of-tree] NodeResourcesAllocatable：按节点�
 date: 2026-11-19T13:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "scoring"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeResourcesAllocatable 只根据节点 allocatable 的加权和打分，Least 模式让小 Pod 先占小节点、把大节点留给大 Pod，Most 模式则相反。本文拆解它的参数与默认权重、打分与 min-max 归一化、带数字的算例，以及它和 in-tree NodeResourcesFit 打分策略在语义、量纲和组合使用上的区别。"

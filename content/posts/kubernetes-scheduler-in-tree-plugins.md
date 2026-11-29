@@ -4,7 +4,7 @@ date: 2026-11-13T02:10:00+08:00
 lastmod: 2026-11-20T10:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "kube-scheduler", "插件"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["kube-scheduler"]
 author: "LinPr"
 description: "kube-scheduler 的调度语义全部写在插件里。本文从 NewInTreeRegistry 出发，先讲框架调用插件的四条规则，再逐个拆解 24 个 in-tree 插件：CycleState 里存了什么、Filter 返回哪种失败码、分数怎么算、什么事件会让 Pod 重新入队。"

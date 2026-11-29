@@ -3,7 +3,7 @@ title: 'csi 02 驱动注册：kubelet 怎么发现一个节点上的驱动'
 date: 2026-11-29T00:20:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "kubelet", "node-driver-registrar", "CSINode"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "驱动 Pod 启动后，node-driver-registrar 在 plugins_registry 目录放一个 socket，kubelet 的 pluginwatcher 看到它，经 reconciler 与 operationexecutor 走到 CSI 的 RegistrationHandler，调用 NodeGetInfo 后把结果写进 CSINode 和 Node。本篇按源码拆这条链，并说明驱动、registrar、kubelet 各自重启时会发生什么。"

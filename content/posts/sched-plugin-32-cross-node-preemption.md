@@ -3,7 +3,7 @@ title: 'scheduler-plugins 32 [out-of-tree] CrossNodePreemption：一份被注释
 date: 2026-11-19T13:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "preemption", "PodTopologySpread"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "CrossNodePreemption 想解决 in-tree 抢占无法跨节点选受害者的问题，典型场景是 PodTopologySpread 和 Pod 反亲和。本文拆解这份已被整体注释掉的示例代码：它如何用 DFS 枚举受害者子集、为什么复杂度是 2ⁿ、实现上的若干缺陷，以及 preemption.Evaluator 的扩展点为什么容纳不下它，最后看 Kubernetes 主干如何以 PodGroup 为单位引入跨节点受害者。"

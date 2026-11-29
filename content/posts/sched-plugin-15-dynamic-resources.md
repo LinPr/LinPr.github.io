@@ -3,7 +3,7 @@ title: 'scheduler-plugins 15 [in-tree] DynamicResources：把设备分配搬进�
 date: 2026-11-19T10:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "DRA", "ResourceClaim", "设备分配"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "DynamicResources 是 DRA 在调度器里的实现：它在 Filter 里为每个节点跑一遍设备分配器，在 Reserve 把结果挂进 in-flight 表，在 PreBind 把 allocation 和 reservedFor 写回 ResourceClaim。本文按扩展点拆解它的状态、分配器的回溯搜索、assume cache 与 in-flight 表的分工、各个 DRA feature gate，以及它为什么几乎从不触发抢占。"

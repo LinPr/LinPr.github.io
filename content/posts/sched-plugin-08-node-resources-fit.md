@@ -3,7 +3,7 @@ title: 'scheduler-plugins 08 [in-tree] NodeResourcesFit：资源够不够与该�
 date: 2026-11-19T09:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodeResourcesFit", "资源管理", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeResourcesFit 是默认调度链里计算量最大的插件：它先回答 Pod 到底请求了多少资源（init 容器、sidecar、pod 级 resources、overhead、扩展资源），再判断节点放不放得下并决定失败能否靠抢占解决，最后用 LeastAllocated、MostAllocated、RequestedToCapacityRatio 三种策略打分。本文按源码逐层拆解，附算例，并讲清 QueueingHint 如何识别节点变大、Pod 缩小以及 in-place resize 带来的新逻辑。"

@@ -3,7 +3,7 @@ title: 'csi 06 绑定与附着：PV 控制器收尾，AD 控制器接手'
 date: 2026-11-29T01:00:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "VolumeAttachment", "attacher", "PV 控制器"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "external-provisioner 交回 PV 之后，PVC 还差 volumeName 和 bind-completed 两个字段，调度器 PreBind 在等它们；随后 attach/detach 控制器建出 VolumeAttachment，external-attacher 把 status.attached 写上去。本篇按源码讲清这两次交接，以及 hostpath 与 nfs 在这条路上的分叉。"

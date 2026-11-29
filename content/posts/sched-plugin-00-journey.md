@@ -3,7 +3,7 @@ title: 'scheduler-plugins 00 开篇：一个 Pod 的调度旅程'
 date: 2026-11-19T08:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "kube-scheduler", "scheduler-plugins"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "系列开篇。沿着 ScheduleOne 的源码走一遍：Pod 怎么进入队列、怎么出队，调度周期里 PreFilter、Filter、PostFilter、Score、Reserve、Permit 依次发生什么，绑定周期为什么是异步的，失败后又是谁把它叫回来。后面 40 篇每个插件各讲一篇，这一篇是它们共用的地图。"

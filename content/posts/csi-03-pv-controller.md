@@ -3,7 +3,7 @@ title: 'csi 03 PVC 刚创建时：PV 控制器与 WaitForFirstConsumer'
 date: 2026-11-29T00:30:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "PV 控制器", "StatefulSet", "WaitForFirstConsumer", "finalizer"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "data-pg-0 刚被 StatefulSet 控制器建出来时一直是 Pending，这段时间里 apiserver、PV 控制器各做了什么。本篇按源码讲清 pvc-protection finalizer 何时加上、syncUnboundClaim 怎么按 volumeBindingMode 分叉、storage-provisioner 注解在哪一刻写上，以及 Immediate 模式为什么会把卷建错节点。"

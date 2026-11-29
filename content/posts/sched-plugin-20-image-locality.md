@@ -3,7 +3,7 @@ title: 'scheduler-plugins 20 [in-tree] ImageLocality：镜像越大越值得就�
 date: 2026-11-19T11:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "ImageLocality", "镜像", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "ImageLocality 给已经缓存了 Pod 所需镜像的节点加分，减少拉镜像的时间。本文拆解它的打分公式：镜像大小乘以镜像在集群中的铺开比例、23MiB 与 1000MiB×镜像数的上下阈值、为什么要按节点数缩放来避免节点过热，以及它依赖的数据从哪里来——kubelet 只上报最大的 50 个镜像、调度器缓存如何维护镜像到节点的映射。"

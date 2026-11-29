@@ -3,7 +3,7 @@ title: 'scheduler-plugins 17 [in-tree] DeferredPodScheduling：已经在跑的 P
 date: 2026-11-19T10:50:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "DeferredPodScheduling", "原地扩缩容", "抢占"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "原地扩容放不下时会被 kubelet 标记为 Deferred，新 gate 让这类已绑定的 Pod 回到调度器，借用抢占腾出资源。本文拆解 DeferredPodScheduling 的 Filter、Permit、QueueingHint 与插件顺序，以及主循环的配套改动。"

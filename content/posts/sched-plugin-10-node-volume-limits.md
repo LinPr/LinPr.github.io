@@ -3,7 +3,7 @@ title: 'scheduler-plugins 10 [in-tree] NodeVolumeLimits：一个节点还能再�
 date: 2026-11-19T09:40:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "存储", "csi"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "云盘能挂到一台机器上的数量有硬上限，NodeVolumeLimits 负责在调度时把这个上限算进去。本文拆解它如何从 CSINode 读取 allocatable.count、如何把 PVC、generic ephemeral 卷、in-tree 迁移卷统一换算成「驱动名/volumeHandle」去重计数、为什么还要数 VolumeAttachment，以及 VolumeLimitScaling、QueueingHint 和抢占中的几个细节。"

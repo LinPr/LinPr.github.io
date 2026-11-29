@@ -3,7 +3,7 @@ title: 'scheduler-plugins 38 [out-of-tree] LoadVariationRiskBalancing：把均�
 date: 2026-11-19T14:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "trimaran", "load-aware"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "只按平均负载做均衡，看不到负载的抖动。LoadVariationRiskBalancing 用「均值 + margin × 标准差开 sensitivity 次方」定义节点风险，CPU 与内存取较差者。本文从 ResourceStats 的构造讲到 computeScore 的每一次截断，推导等分线，给出 sensitivity 取 1 和 2 的算例，并指出 metrics-server 下模型退化、满载节点仍得 50 分等细节。"

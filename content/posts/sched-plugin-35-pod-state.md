@@ -3,7 +3,7 @@ title: 'scheduler-plugins 35 [out-of-tree] PodState：用终止中和被提名�
 date: 2026-11-19T13:50:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "preemption"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "PodState 是 scheduler-plugins 里的示例打分插件：节点上终止中的 Pod 越多分越高，被提名到该节点的 Pod 越多分越低。本文拆解它从 NodeInfo 和调度队列 nominator 两处取数的方式、差值加 min-max 的计分，解释这样设计背后与抢占流程的关系，以及只数个数、不看优先级、会把自己算进去等局限。"

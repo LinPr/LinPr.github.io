@@ -3,7 +3,7 @@ title: 'scheduler-plugins 36 [out-of-tree] SySched：按系统调用画像把 Po
 date: 2026-11-19T14:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "seccomp", "security"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "SySched 从 Security Profiles Operator 的 SeccompProfile 中读出每个 Pod 允许的系统调用，计算新 Pod 放到某节点后所有 Pod 额外暴露的系统调用数（ExS），让系统调用画像相近的 Pod 聚在一起、缩小节点的内核攻击面。本文拆解它的画像获取、节点并集缓存、ExS 打分与反向归一化，给出算例，并指出并发、缓存时序与 KEP 不一致之处。"

@@ -3,7 +3,7 @@ title: 'scheduler-plugins 30 [out-of-tree] NodeResourceTopologyMatch：让调度
 date: 2026-11-19T13:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "numa", "topology-manager"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeResourceTopologyMatch 读取 NodeResourceTopology CRD，在调度阶段模拟 kubelet Topology Manager 的 single-numa-node 准入，避免 Pod 被调度后又因 TopologyAffinityError 失败。本文拆解 NRT 数据模型、Filter 的位图算法、四种 Score 策略的真实行为、Passthrough/OverReserve/DiscardReserved 三种缓存、外来 Pod 检测、抢占模拟，以及只有读代码才看得到的坑。"

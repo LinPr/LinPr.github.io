@@ -3,7 +3,7 @@ title: 'scheduler-plugins 26 [out-of-tree] TopologicalSort：按应用依赖的�
 date: 2026-11-19T12:20:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "queuesort", "network-aware"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "TopologicalSort 是网络感知框架里的 QueueSort 插件：同一个 AppGroup 的 Pod 按 controller 预先算好的 topologyOrder 出队，其余回退到 PrioritySort。本文拆 AppGroup CRD、拓扑序的产生与存储方式、Less 的比较规则，以及这个比较函数不满足严格弱序、AppGroup 缺失时会 panic 等只有读代码才看得到的问题。"

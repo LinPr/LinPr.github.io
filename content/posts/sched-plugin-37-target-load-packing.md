@@ -3,7 +3,7 @@ title: 'scheduler-plugins 37 [out-of-tree] TargetLoadPacking：按真实 CPU 负
 date: 2026-11-19T14:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "trimaran", "load-aware"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "Trimaran 四个插件的第一篇。先拆共用的数据链路：load-watcher 如何从 Prometheus、metrics-server、SignalFx 拉指标，Collector 的 30 秒快照，PodAssignEventHandler 怎样补偿「刚调度、指标还没反映」的 Pod；再推导 TargetLoadPacking 在目标利用率处取尖顶的打分曲线，并用算例演示补偿如何改变排序。"

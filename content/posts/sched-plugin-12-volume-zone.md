@@ -3,7 +3,7 @@ title: 'scheduler-plugins 12 [in-tree] VolumeZone：PV 标签上的可用区约�
 date: 2026-11-19T10:00:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "存储", "topology"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "VolumeZone 读取已绑定 PV 上的 zone/region 标签，要求节点的同名标签取值落在其中。本文拆解它如何解析多可用区标签、如何兼容 failure-domain.beta 与 topology.kubernetes.io 两套标签、为什么失败一律是 UnschedulableAndUnresolvable，以及它与 VolumeBinding 检查 PV nodeAffinity 的分工和历史由来。"

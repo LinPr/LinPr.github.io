@@ -3,7 +3,7 @@ title: 'scheduler-plugins 25 [out-of-tree] QOSSort：优先级打平时让 Guara
 date: 2026-11-19T12:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "queuesort", "qos"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "QOSSort 是 out-of-tree 部分的第一个插件，在 PrioritySort 的「优先级、入队时间」两级比较之间插入 QoS 等级。本文先交代 scheduler-plugins 的插件如何编译进另一个调度器、如何由 Profile 启用，以及为什么一个进程只能有一个 QueueSort，再拆 Less 与 compQOS 的实现和它与 PrioritySort 的差异。"

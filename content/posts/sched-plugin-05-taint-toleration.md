@@ -3,7 +3,7 @@ title: 'scheduler-plugins 05 [in-tree] TaintToleration：三种污点效果的�
 date: 2026-11-19T08:50:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "TaintToleration", "污点", "NoExecute"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "TaintToleration 是默认 Profile 里权重最高的打分插件，同时也是硬过滤器：Filter 只看 NoSchedule 和 NoExecute，Score 只数不被容忍的 PreferNoSchedule。本文拆开容忍匹配的四条规则、Filter 与 Score 各自筛选污点和容忍的方式、反向归一化的算例与边界、QueueingHint 的判断，以及 NoExecute 在调度器、kubelet 准入和 taint-eviction-controller 之间的分工。"

@@ -3,7 +3,7 @@ title: 'scheduler-plugins 19 [in-tree] NodeResourcesBalancedAllocation：看的�
 date: 2026-11-19T11:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "NodeResourcesBalancedAllocation", "打分", "源码分析"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "NodeResourcesBalancedAllocation 让各种资源在节点上被均匀地请求，避免 CPU 用满而内存闲置。本文从源码拆解它的标准差算法、为什么当前实现比较的是放上 Pod 前后的均衡度改善量而不是放上之后的绝对值、分数如何被压回 50 到 100、与 NodeResourcesFit 共享的 resourceAllocationScorer 有哪些差异，以及 BestEffort Pod 为什么直接跳过。"

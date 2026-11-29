@@ -3,7 +3,7 @@ title: 'csi 05 external-provisioner：从 selected-node 到 CreateVolume'
 date: 2026-11-29T00:50:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "external-provisioner", "CreateVolume", "幂等", "拓扑"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "PVC 上出现 selected-node 之后，由 external-provisioner 把这些字段翻译成 CreateVolumeRequest，再拿驱动的返回值构造 PV。本篇按源码讲清它怎么挑 PVC、请求里的每一项从哪来、hostpath 与 nfs 的 CreateVolume 差在哪、返回的错误码会触发哪种重试。"

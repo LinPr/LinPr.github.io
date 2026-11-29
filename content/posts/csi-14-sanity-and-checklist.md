@@ -3,7 +3,7 @@ title: 'csi 14 用 csi-sanity 验收驱动，以及写一个驱动要守住的�
 date: 2026-11-29T02:20:00+08:00
 draft: false
 tags: ["kubernetes", "csi", "存储", "csi-sanity", "驱动开发", "幂等", "volume ID"]
-categories: ["Kubernetes"]
+categories: ["存储"]
 series: ["csi"]
 author: "LinPr"
 description: "把 csi-sanity 指向 hostpath 驱动跑一遍，看它到底断言了什么；再对照 hostpath 与 nfs 两份实现，把写一个 CSI 驱动要守住的约定逐条落到源码上：幂等、错误码与 sidecar 重试语义、能力声明、拓扑、volume ID 设计、并发锁与重启恢复。最后收束整个系列，把一块卷从创建到删除经过的组件与对象列成一张表。"

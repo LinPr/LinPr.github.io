@@ -3,7 +3,7 @@ title: 'scheduler-plugins 31 [out-of-tree] PreemptionToleration：让受害者�
 date: 2026-11-19T13:10:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "scheduler-plugins", "preemption", "PriorityClass"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "PreemptionToleration 在 PriorityClass 上用两个 annotation 声明「谁能抢我、我被调度后多久内不可抢」，以此改写抢占的受害者筛选。本文拆解策略解析与默认值、ExemptedFromPreemption 的判定顺序、它如何复用 preemption.Evaluator，以及与 in-tree DefaultPreemption 的逐项差异和容忍期到期后的重试时机。"

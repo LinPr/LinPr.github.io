@@ -3,7 +3,7 @@ title: 'scheduler-plugins 09 [in-tree] VolumeRestrictions：同一块盘不能�
 date: 2026-11-19T09:30:00+08:00
 draft: false
 tags: ["kubernetes", "scheduler", "存储", "ReadWriteOncePod", "抢占"]
-categories: ["Kubernetes"]
+categories: ["调度"]
 series: ["scheduler-plugins"]
 author: "LinPr"
 description: "VolumeRestrictions 是默认 Profile 里第一个存储插件，管两件事：几种 in-tree 内联卷在同一节点上的读写冲突，以及 ReadWriteOncePod PVC 在全集群范围内只能被一个 Pod 使用。本文拆解它的 PreFilter 计数、Filter 判定、AddPod/RemovePod 如何让 RWOP 冲突可以被抢占解决，以及几个 QueueingHint 的判断依据。"
