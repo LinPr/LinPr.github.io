@@ -13,6 +13,8 @@ description: "一个 StatefulSet 的 PVC 从 Pending 到被 postgres 写入第�
 
 {{< figure src="/images/posts/csi/00-component-map.svg" link="/images/posts/csi/00-component-map.svg" caption="组件地图：控制平面组件、sidecar、kubelet 和驱动各自读写哪些 API 对象，驱动的 gRPC 由谁调用（点击查看大图）" >}}
 
+这套机制为什么长成这样——卷插件怎样从核心里被搬出去、FlexVolume 与 CSI 各解决了什么——是[前传](/posts/csi-in-tree-to-csi/)的内容；本篇从驱动已经存在的那一刻开始。
+
 在 `demo` 命名空间提交一个单副本的 postgres StatefulSet，`volumeClaimTemplates` 里请求 5Gi 的 `csi-hostpath-sc`。十几秒后 `pg-0` 变成 `Running`，postgres 往 `/var/lib/postgresql/data` 写下第一个文件。用户看到的只有下面几行：
 
 ```text {linenos=inline}
