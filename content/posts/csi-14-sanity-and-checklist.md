@@ -475,3 +475,5 @@ kubelet 侧还有一个对应的兜底：`csiAttacher.UnmountDevice` 在 `vol_da
 这七条都能被 csi-sanity 部分验证，也能被集群里的真实调用完整验证。sanity 覆盖的是「接口对不对」，集群覆盖的是「协作顺不顺」，两者缺一不可：只跑 sanity，会把驱动做成一个只会应答的服务器；只看集群，会把驱动做成一个只会讨好当前这份部署的实现。两者的差距就是十三篇里那些消息的来历：sanity 不会告诉你 `MountedByNode` 什么时候变 false，也不会告诉你 `WaitForUnmount` 等 2 分 3 秒之后会怎样。
 
 `pg` 这块卷从 `kubectl apply` 到被删掉，经过的组件有十来个，但每个组件只做两件事：读一个对象、写一个对象。**CSI 在 Kubernetes 里不是一个协议，而是一组以 API 对象为介质的交接约定**——知道每一棒交给谁，就知道该在哪一棒上排查、该在哪一棒上实现。
+
+这七条约定是抽象的。往下的两篇把镜头转回驱动内部，用两份社区实现看它们怎么落地：[15 篇](/posts/csi-driver-hostpath-source/)从 `main` 函数读到每个 RPC，讲参考驱动怎样组织状态、能力和七个容器；[16 篇](/posts/csi-driver-nfs-source/)讲一个没有任何状态文件的驱动，怎样把所有信息编进卷 ID。
