@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 923" width="1000" height="923" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="923" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">调度器替卷选节点：读存储对象，在 PreBind 交棒</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">调度周期只在内存里决定 node-1；绑定周期写 selected-node，再每秒检查一次 PVC，直到存储组件把卷建好并绑定</text>
+<rect x="133.0" y="92.0" width="121.2" height="30.0" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="193.6" y="112.0" font-size="12.5" fill="#0d9488" text-anchor="middle" font-weight="700">StorageClass</text>
+<rect x="266.2" y="92.0" width="98.4" height="30.0" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="315.4" y="112.0" font-size="12.5" fill="#0d9488" text-anchor="middle" font-weight="700">CSIDriver</text>
+<rect x="376.6" y="92.0" width="83.2" height="30.0" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="418.2" y="112.0" font-size="12.5" fill="#0d9488" text-anchor="middle" font-weight="700">CSINode</text>
+<rect x="471.8" y="92.0" width="166.8" height="30.0" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="555.2" y="112.0" font-size="12.5" fill="#0d9488" text-anchor="middle" font-weight="700">CSIStorageCapacity</text>
+<rect x="650.6" y="92.0" width="113.6" height="30.0" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="707.4" y="112.0" font-size="12.5" fill="#0d9488" text-anchor="middle" font-weight="700">Node labels</text>
+<rect x="776.2" y="92.0" width="90.8" height="30.0" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="821.6" y="112.0" font-size="12.5" fill="#0d9488" text-anchor="middle" font-weight="700">PV / PVC</text>
+<text x="500.0" y="142.0" font-size="11.5" fill="#64748b" text-anchor="middle">informer 缓存（只读）</text>
+<rect x="20.0" y="168.0" width="440.0" height="104.4" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="194.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">PreFilter</text>
+<text x="34.0" y="214.0" font-size="12.5" fill="#64748b" text-anchor="start">data-pg-0 未绑定、WaitForFirstConsumer</text>
+<text x="34.0" y="232.1" font-size="12.5" fill="#64748b" text-anchor="start">→ 放进 unboundClaimsDelayBinding</text>
+<text x="34.0" y="250.2" font-size="12.5" fill="#64748b" text-anchor="start">VolumeZone 跳过它，VolumeRestrictions Skip</text>
+<rect x="20.0" y="302.4" width="440.0" height="104.4" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="328.4" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">Filter（node-1、node-2 并行）</text>
+<text x="34.0" y="348.4" font-size="12.5" fill="#64748b" text-anchor="start">checkVolumeProvisions：allowedTopologies</text>
+<text x="34.0" y="366.5" font-size="12.5" fill="#64748b" text-anchor="start">hasEnoughCapacity：CSIStorageCapacity</text>
+<text x="34.0" y="384.6" font-size="12.5" fill="#64748b" text-anchor="start">NodeVolumeLimits：CSINode allocatable.count</text>
+<rect x="20.0" y="436.8" width="440.0" height="86.2" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="462.8" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">Reserve</text>
+<text x="34.0" y="482.8" font-size="12.5" fill="#64748b" text-anchor="start">AssumePodVolumes：PVC 副本加 selected-node</text>
+<text x="34.0" y="500.9" font-size="12.5" fill="#64748b" text-anchor="start">只写进 pvcCache，不发 API 请求</text>
+<rect x="20.0" y="553.0" width="440.0" height="86.2" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="34.0" y="579.0" font-size="14" fill="#059669" text-anchor="start" font-weight="700">PreBind ①  bindAPIUpdate</text>
+<text x="34.0" y="599.0" font-size="12.5" fill="#64748b" text-anchor="start">Update PVC：selected-node: node-1</text>
+<text x="34.0" y="617.1" font-size="12.5" fill="#64748b" text-anchor="start">这是第一次写 apiserver</text>
+<rect x="20.0" y="669.2" width="440.0" height="104.4" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="34.0" y="695.2" font-size="14" fill="#ea580c" text-anchor="start" font-weight="700">PreBind ②  轮询 checkBindings</text>
+<text x="34.0" y="715.2" font-size="12.5" fill="#64748b" text-anchor="start">每 1s 读一次 GetAPIObj，最长 600s</text>
+<text x="34.0" y="733.4" font-size="12.5" fill="#64748b" text-anchor="start">selected-node 被删 → 报错重来</text>
+<text x="34.0" y="751.5" font-size="12.5" fill="#64748b" text-anchor="start">bind-completed 出现 → 返回 true</text>
+<rect x="20.0" y="803.6" width="440.0" height="68.1" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="34.0" y="829.6" font-size="14" fill="#059669" text-anchor="start" font-weight="700">Bind</text>
+<text x="34.0" y="849.6" font-size="12.5" fill="#64748b" text-anchor="start">写 Pod 的 spec.nodeName = node-1</text>
+<path d="M240.0,272.4 L240.0,298.4" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M240.0,406.8 L240.0,432.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M240.0,523.0 L240.0,549.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M240.0,639.2 L240.0,665.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M240.0,773.6 L240.0,799.6" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<line x1="12.0" y1="538.0" x2="980.0" y2="538.0" stroke="#94a3b8" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="540.0" y="532.0" font-size="11.5" fill="#64748b" text-anchor="start">上方：调度周期（同步）  下方：绑定周期（goroutine）</text>
+<path d="M240.0,150.0 L240.0,164.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="540.0" y="553.0" width="440.0" height="86.2" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="554.0" y="579.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">PV 控制器（03 篇）</text>
+<text x="554.0" y="599.0" font-size="12.5" fill="#64748b" text-anchor="start">收到 PVC Update，selected-node 已在</text>
+<text x="554.0" y="617.1" font-size="12.5" fill="#64748b" text-anchor="start">写 storage-provisioner 注解</text>
+<rect x="540.0" y="673.2" width="440.0" height="104.4" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="554.0" y="699.2" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">external-provisioner（05 篇）</text>
+<text x="554.0" y="719.2" font-size="12.5" fill="#64748b" text-anchor="start">node-1 上的实例认领 data-pg-0</text>
+<text x="554.0" y="737.4" font-size="12.5" fill="#64748b" text-anchor="start">CreateVolume → 创建 PV</text>
+<text x="554.0" y="755.5" font-size="12.5" fill="#64748b" text-anchor="start">失败且可重排：删 selected-node</text>
+<rect x="540.0" y="811.6" width="440.0" height="86.2" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="554.0" y="837.6" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">PV 控制器（06 篇）</text>
+<text x="554.0" y="857.6" font-size="12.5" fill="#64748b" text-anchor="start">bind：PVC 写 volumeName</text>
+<text x="554.0" y="875.8" font-size="12.5" fill="#64748b" text-anchor="start">和 pv.kubernetes.io/bind-completed</text>
+<path d="M760.0,639.2 L760.0,669.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M760.0,777.6 L760.0,807.6" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M460.0,596.1 L536.0,596.1" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="500.0" y="588.1" font-size="11.5" fill="#64748b" text-anchor="middle">PVC Update</text>
+<path d="M540.0,854.8 L500.0,854.8 L500.0,757.6 L464.0,757.6" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M540.0,759.6 L520.0,759.6 L520.0,691.2 L464.0,691.2" stroke="#ea580c" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="770.0" y="799.6" font-size="11.5" fill="#64748b" text-anchor="start">灰色虚线：checkBindings 读到绑定完成</text>
+<text x="750.0" y="799.6" font-size="11.5" fill="#ea580c" text-anchor="end">橙色虚线：删 selected-node → 报错</text>
+</svg>

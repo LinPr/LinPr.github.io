@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 980" width="1000" height="980" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="980" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">两级挂载的三个名字都由 kubelet 算出来</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">staging 用 sha256(volumeHandle)，target 用 Pod UID 与 PV 名；驱动只按拿到的路径动作，不自己拼</text>
+<rect x="20.0" y="96.0" width="300.0" height="140.6" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="34.0" y="122.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">PersistentVolume</text>
+<text x="34.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">volumeHandle:</text>
+<text x="34.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">2b8f6f4e-9d3c-11f0-9a1e-</text>
+<text x="34.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">  3a7c5d2e1b40</text>
+<text x="34.0" y="196.4" font-size="12.5" fill="#64748b" text-anchor="start">driver: hostpath.csi.k8s.io</text>
+<text x="34.0" y="214.5" font-size="12.5" fill="#64748b" text-anchor="start">accessModes: [ReadWriteOnce]</text>
+<rect x="355.0" y="96.0" width="300.0" height="140.6" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="369.0" y="122.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">Pod demo/pg-0</text>
+<text x="369.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">UID:</text>
+<text x="369.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">a3f6d2c8-1b4e-4f7a-9c05-</text>
+<text x="369.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">  6d8e2b1f4a77</text>
+<text x="369.0" y="196.4" font-size="12.5" fill="#64748b" text-anchor="start">volumeMounts: data</text>
+<text x="369.0" y="214.5" font-size="12.5" fill="#64748b" text-anchor="start">  → /var/lib/postgresql/data</text>
+<rect x="690.0" y="96.0" width="300.0" height="140.6" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="704.0" y="122.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">CSIDriver hostpath.csi.k8s.io</text>
+<text x="704.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">podInfoOnMount: true</text>
+<text x="704.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">fsGroupPolicy: File</text>
+<text x="704.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">节点能力：STAGE_UNSTAGE_VOLUME</text>
+<rect x="20.0" y="302.6" width="460.0" height="158.8" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="328.6" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">makeDeviceMountPath(spec)</text>
+<text x="34.0" y="348.6" font-size="12.5" fill="#64748b" text-anchor="start">&lt;pluginDir&gt;/kubernetes.io/csi/</text>
+<text x="34.0" y="366.8" font-size="12.5" fill="#64748b" text-anchor="start">&lt;driver&gt;/</text>
+<text x="34.0" y="384.9" font-size="12.5" fill="#64748b" text-anchor="start">sha256(volumeHandle)/globalmount</text>
+<text x="34.0" y="403.0" font-size="12.5" fill="#64748b" text-anchor="start"></text>
+<text x="34.0" y="421.1" font-size="12.5" fill="#64748b" text-anchor="start">sha256("2b8f6f4e-...1b40")</text>
+<text x="34.0" y="439.2" font-size="12.5" fill="#64748b" text-anchor="start">= e24ff4965f34d992...1a33</text>
+<rect x="520.0" y="302.6" width="460.0" height="158.8" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="534.0" y="328.6" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">getTargetPath(uid, specVolumeID, host)</text>
+<text x="534.0" y="348.6" font-size="12.5" fill="#64748b" text-anchor="start">&lt;podDir&gt;/pods/&lt;podUID&gt;/volumes/</text>
+<text x="534.0" y="366.8" font-size="12.5" fill="#64748b" text-anchor="start">kubernetes.io~csi/</text>
+<text x="534.0" y="384.9" font-size="12.5" fill="#64748b" text-anchor="start">&lt;pv name&gt;/mount</text>
+<text x="534.0" y="403.0" font-size="12.5" fill="#64748b" text-anchor="start"></text>
+<text x="534.0" y="421.1" font-size="12.5" fill="#64748b" text-anchor="start">EscapeQualifiedName 把 / 换成 ~</text>
+<text x="534.0" y="439.2" font-size="12.5" fill="#64748b" text-anchor="start">PV 名 = pvc-7c1e2b3a-...</text>
+<path d="M170.0,236.6 L170.0,298.6" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="178.0" y="262.6" font-size="11.5" fill="#64748b" text-anchor="start">MountDevice</text>
+<path d="M600.0,236.6 L600.0,298.6" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="608.0" y="262.6" font-size="11.5" fill="#64748b" text-anchor="start">SetUpAt</text>
+<rect x="20.0" y="517.4" width="460.0" height="109.1" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="34.0" y="542.9" font-size="13.5" fill="#7c3aed" text-anchor="start" font-weight="700">staging 路径（NodeStage 的入参）</text>
+<text x="34.0" y="560.9" font-size="11" fill="#1e293b" text-anchor="start">/var/lib/kubelet/plugins/kubernetes.io/csi/</text>
+<text x="34.0" y="576.3" font-size="11" fill="#1e293b" text-anchor="start">hostpath.csi.k8s.io/</text>
+<text x="34.0" y="591.7" font-size="11" fill="#1e293b" text-anchor="start">e24ff4965f34d9923c9f87817f8ff495</text>
+<text x="34.0" y="607.1" font-size="11" fill="#1e293b" text-anchor="start">5f2cb5d0a77b1ccab5f9fc2bc1051a33/globalmount</text>
+<rect x="520.0" y="517.4" width="460.0" height="109.1" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="534.0" y="542.9" font-size="13.5" fill="#7c3aed" text-anchor="start" font-weight="700">target 路径（NodePublish 的入参）</text>
+<text x="534.0" y="560.9" font-size="11" fill="#1e293b" text-anchor="start">/var/lib/kubelet/pods/</text>
+<text x="534.0" y="576.3" font-size="11" fill="#1e293b" text-anchor="start">a3f6d2c8-1b4e-4f7a-9c05-6d8e2b1f4a77/</text>
+<text x="534.0" y="591.7" font-size="11" fill="#1e293b" text-anchor="start">volumes/kubernetes.io~csi/</text>
+<text x="534.0" y="607.1" font-size="11" fill="#1e293b" text-anchor="start">pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c/mount</text>
+<path d="M250.0,461.4 L250.0,513.4" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M750.0,461.4 L750.0,513.4" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="20.0" y="678.5" width="460.0" height="93.7" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="34.0" y="704.0" font-size="13.5" fill="#ea580c" text-anchor="start" font-weight="700">MountDevice 写</text>
+<text x="34.0" y="722.0" font-size="11" fill="#1e293b" text-anchor="start">&lt;staging 父目录&gt;/vol_data.json</text>
+<text x="34.0" y="737.4" font-size="11" fill="#1e293b" text-anchor="start">volumeHandle / driverName /</text>
+<text x="34.0" y="752.8" font-size="11" fill="#1e293b" text-anchor="start">specVolID / volumeLifecycleMode</text>
+<rect x="520.0" y="678.5" width="460.0" height="78.3" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="534.0" y="704.0" font-size="13.5" fill="#ea580c" text-anchor="start" font-weight="700">SetUpAt 写</text>
+<text x="534.0" y="722.0" font-size="11" fill="#1e293b" text-anchor="start">&lt;target 父目录&gt;/vol_data.json</text>
+<text x="534.0" y="737.4" font-size="11" fill="#1e293b" text-anchor="start">多 nodeName 与 attachmentID</text>
+<path d="M150.0,626.5 L150.0,674.5" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M650.0,626.5 L650.0,674.5" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="20.0" y="828.2" width="460.0" height="122.5" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="34.0" y="854.2" font-size="14" fill="#059669" text-anchor="start" font-weight="700">hostpath.csi.k8s.io</text>
+<text x="34.0" y="874.2" font-size="12.5" fill="#64748b" text-anchor="start">NodeStageVolume：只把 staging 路径</text>
+<text x="34.0" y="892.3" font-size="12.5" fill="#64748b" text-anchor="start">记进 state.json，不挂载</text>
+<text x="34.0" y="910.4" font-size="12.5" fill="#64748b" text-anchor="start">NodePublishVolume：bind &lt;dataDir&gt;/&lt;id&gt;</text>
+<text x="34.0" y="928.5" font-size="12.5" fill="#64748b" text-anchor="start">到 target（挂载传播 Bidirectional）</text>
+<rect x="520.0" y="828.2" width="460.0" height="122.5" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="534.0" y="854.2" font-size="14" fill="#475569" text-anchor="start" font-weight="700">nfs.csi.k8s.io</text>
+<text x="534.0" y="874.2" font-size="12.5" fill="#64748b" text-anchor="start">NodeStageVolume：Unimplemented，kubelet</text>
+<text x="534.0" y="892.3" font-size="12.5" fill="#64748b" text-anchor="start">在 MountDevice 里就跳过</text>
+<text x="534.0" y="910.4" font-size="12.5" fill="#64748b" text-anchor="start">NodePublishVolume：exec mount -t nfs</text>
+<text x="534.0" y="928.5" font-size="12.5" fill="#64748b" text-anchor="start">server:/&lt;subDir&gt; 挂到 target，超时 110s</text>
+</svg>

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 850" width="1000" height="850" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="850" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">快照与恢复：五个组件靠两类对象交接</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">左：kubectl apply VolumeSnapshot 之后；右：新 PVC 用 dataSource 指向这个快照。实线是请求，虚线是结果回写</text>
+<text x="30.0" y="100.0" font-size="13.5" fill="#2563eb" text-anchor="start" font-weight="700">创建快照 data-pg-0-snap1</text>
+<text x="600.0" y="100.0" font-size="13.5" fill="#059669" text-anchor="start" font-weight="700">从快照恢复 data-pg-0-restore</text>
+<rect x="30.0" y="118.0" width="370.0" height="90.0" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="44.0" y="143.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">VolumeSnapshot（demo）</text>
+<text x="44.0" y="165.0" font-size="12" fill="#64748b" text-anchor="start">source.persistentVolumeClaimName: data-pg-0</text>
+<text x="44.0" y="182.4" font-size="12" fill="#64748b" text-anchor="start">volumeSnapshotClassName: csi-hostpath-snapclass</text>
+<rect x="30.0" y="258.0" width="370.0" height="90.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="44.0" y="283.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">snapshot-controller</text>
+<text x="44.0" y="305.0" font-size="12" fill="#64748b" text-anchor="start">集群级 Deployment；syncSnapshot</text>
+<text x="44.0" y="322.4" font-size="12" fill="#64748b" text-anchor="start">→ syncUnreadySnapshot → createSnapshotContent</text>
+<rect x="30.0" y="398.0" width="370.0" height="90.0" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="44.0" y="423.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">VolumeSnapshotContent</text>
+<text x="44.0" y="445.0" font-size="12" fill="#64748b" text-anchor="start">snapcontent-&lt;VS UID&gt;；source.volumeHandle 取自 PV</text>
+<text x="44.0" y="462.4" font-size="12" fill="#64748b" text-anchor="start">driver、deletionPolicy 取自 class</text>
+<rect x="30.0" y="538.0" width="370.0" height="90.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="44.0" y="563.0" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">csi-snapshotter</text>
+<text x="44.0" y="585.0" font-size="12" fill="#64748b" text-anchor="start">驱动 Pod 里的 sidecar；syncContent</text>
+<text x="44.0" y="602.4" font-size="12" fill="#64748b" text-anchor="start">→ createSnapshotWrapper → CreateSnapshot RPC</text>
+<rect x="30.0" y="678.0" width="370.0" height="90.0" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="44.0" y="703.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">hostpath 驱动 CreateSnapshot</text>
+<text x="44.0" y="725.0" font-size="12" fill="#64748b" text-anchor="start">tar czf &lt;statedir&gt;/&lt;id&gt;.snap -C &lt;卷目录&gt; .</text>
+<text x="44.0" y="742.4" font-size="12" fill="#64748b" text-anchor="start">SizeBytes = VolSize，ReadyToUse = true</text>
+<path d="M70.0,210.0 L70.0,254.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="82.0" y="230.0" font-size="11.5" fill="#1e293b" text-anchor="start">watch VolumeSnapshot</text>
+<path d="M330.0,256.0 L330.0,212.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="342.0" y="230.0" font-size="11.5" fill="#64748b" text-anchor="start">updateSnapshotStatus</text>
+<text x="342.0" y="246.0" font-size="11.5" fill="#64748b" text-anchor="start">复制 status 到 VS</text>
+<path d="M70.0,350.0 L70.0,394.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="82.0" y="370.0" font-size="11.5" fill="#1e293b" text-anchor="start">Create Content</text>
+<path d="M330.0,396.0 L330.0,352.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="342.0" y="370.0" font-size="11.5" fill="#64748b" text-anchor="start">watch Content</text>
+<path d="M70.0,490.0 L70.0,534.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="82.0" y="510.0" font-size="11.5" fill="#1e293b" text-anchor="start">watch Content</text>
+<text x="82.0" y="526.0" font-size="11.5" fill="#1e293b" text-anchor="start">（status 为空）</text>
+<path d="M330.0,536.0 L330.0,492.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="342.0" y="510.0" font-size="11.5" fill="#64748b" text-anchor="start">patch /status</text>
+<text x="342.0" y="526.0" font-size="11.5" fill="#64748b" text-anchor="start">snapshotHandle 等</text>
+<path d="M70.0,630.0 L70.0,674.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="82.0" y="650.0" font-size="11.5" fill="#1e293b" text-anchor="start">CreateSnapshot</text>
+<text x="82.0" y="666.0" font-size="11.5" fill="#1e293b" text-anchor="start">name: snapshot-&lt;VS UID&gt;</text>
+<path d="M330.0,676.0 L330.0,632.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="342.0" y="650.0" font-size="11.5" fill="#64748b" text-anchor="start">snapshot_id</text>
+<text x="342.0" y="666.0" font-size="11.5" fill="#64748b" text-anchor="start">size_bytes、ready_to_use</text>
+<rect x="600.0" y="258.0" width="370.0" height="90.0" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="614.0" y="283.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">PVC data-pg-0-restore（demo）</text>
+<text x="614.0" y="305.0" font-size="12" fill="#64748b" text-anchor="start">dataSource: VolumeSnapshot data-pg-0-snap1</text>
+<text x="614.0" y="322.4" font-size="12" fill="#64748b" text-anchor="start">storageClassName: csi-hostpath-sc；requests 10Gi</text>
+<rect x="600.0" y="398.0" width="370.0" height="90.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="614.0" y="423.0" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">external-provisioner</text>
+<text x="614.0" y="445.0" font-size="12" fill="#64748b" text-anchor="start">prepareProvision → getSnapshotSource</text>
+<text x="614.0" y="462.4" font-size="12" fill="#64748b" text-anchor="start">校验 readyToUse、snapshotHandle、restoreSize ≤ 请求</text>
+<rect x="600.0" y="538.0" width="370.0" height="90.0" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="614.0" y="563.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">hostpath 驱动 CreateVolume</text>
+<text x="614.0" y="585.0" font-size="12" fill="#64748b" text-anchor="start">loadFromSnapshot：tar zxvf &lt;id&gt;.snap -C &lt;新卷目录&gt;</text>
+<text x="614.0" y="602.4" font-size="12" fill="#64748b" text-anchor="start">ParentSnapID 记下来源快照</text>
+<rect x="600.0" y="678.0" width="370.0" height="90.0" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="614.0" y="703.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">PV pvc-&lt;restore PVC UID&gt;</text>
+<text x="614.0" y="725.0" font-size="12" fill="#64748b" text-anchor="start">spec.csi.volumeHandle 是新卷 ID</text>
+<text x="614.0" y="742.4" font-size="12" fill="#64748b" text-anchor="start">PV 控制器绑定后 PVC 变为 Bound</text>
+<path d="M640.0,350.0 L640.0,394.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="652.0" y="370.0" font-size="11.5" fill="#1e293b" text-anchor="start">PVC 带 selected-node</text>
+<text x="652.0" y="386.0" font-size="11.5" fill="#1e293b" text-anchor="start">（WaitForFirstConsumer）</text>
+<path d="M640.0,490.0 L640.0,534.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="652.0" y="510.0" font-size="11.5" fill="#1e293b" text-anchor="start">CreateVolume</text>
+<text x="652.0" y="526.0" font-size="11.5" fill="#1e293b" text-anchor="start">volume_content_source.snapshot</text>
+<path d="M640.0,630.0 L640.0,674.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="652.0" y="650.0" font-size="11.5" fill="#1e293b" text-anchor="start">返回 content_source 非空</text>
+<text x="652.0" y="666.0" font-size="11.5" fill="#1e293b" text-anchor="start">→ 构造 PV</text>
+<path d="M402.0,454.0 L596.0,454.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="500.0" y="446.0" font-size="11.5" fill="#059669" text-anchor="middle">status.snapshotHandle</text>
+<text x="500.0" y="472.0" font-size="11.5" fill="#059669" text-anchor="middle">→ snapshot_id</text>
+<path d="M402.0,166.0 L986.0,166.0 L986.0,422.0 L974.0,422.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="416.0" y="158.0" font-size="11.5" fill="#059669" text-anchor="start">status.readyToUse、restoreSize、boundVolumeSnapshotContentName</text>
+<rect x="30.0" y="808.0" width="72.8" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="66.4" y="825.5" font-size="12" fill="#0d9488" text-anchor="middle">API 对象</text>
+<rect x="116.8" y="808.0" width="92.0" height="26.0" rx="13" fill="#eff6ff" stroke="#2563eb" stroke-width="1"/>
+<text x="162.8" y="825.5" font-size="12" fill="#2563eb" text-anchor="middle">集群级控制器</text>
+<rect x="222.8" y="808.0" width="161.6" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="303.6" y="825.5" font-size="12" fill="#7c3aed" text-anchor="middle">驱动 Pod 内的 sidecar</text>
+<rect x="398.4" y="808.0" width="72.8" height="26.0" rx="13" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<text x="434.8" y="825.5" font-size="12" fill="#475569" text-anchor="middle">CSI 驱动</text>
+<rect x="485.2" y="808.0" width="190.4" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="580.4" y="825.5" font-size="12" fill="#059669" text-anchor="middle">provisioner 读取的快照字段</text>
+</svg>

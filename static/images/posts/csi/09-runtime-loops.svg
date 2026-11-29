@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 718" width="980" height="718" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="980" height="718" fill="#ffffff"/>
+<text x="490.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">卷在用期间的四条周期链路</text>
+<text x="490.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">kubelet、kube-controller-manager、scheduler 各自轮询 CSI Node 插件或 API 对象；虚线框 = 需要 feature gate 或外部 sidecar</text>
+<rect x="24.0" y="96.0" width="108.0" height="133.6" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="78.0" y="158.8" font-size="14" fill="#2563eb" text-anchor="middle" font-weight="700">容量统计</text>
+<text x="78.0" y="178.8" font-size="11.5" fill="#64748b" text-anchor="middle">默认每 1 分钟</text>
+<rect x="140.0" y="96.0" width="190.0" height="133.6" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="154.0" y="121.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">kubelet</text>
+<text x="154.0" y="141.0" font-size="12.5" fill="#64748b" text-anchor="start">fsResourceAnalyzer 按</text>
+<text x="154.0" y="159.1" font-size="12.5" fill="#64748b" text-anchor="start">VolumeStatsAggPeriod</text>
+<text x="154.0" y="177.2" font-size="12.5" fill="#64748b" text-anchor="start">为每个 Pod 启动一个计算</text>
+<text x="154.0" y="195.4" font-size="12.5" fill="#64748b" text-anchor="start">协程</text>
+<rect x="350.0" y="96.0" width="190.0" height="133.6" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="364.0" y="121.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">metricsCsi</text>
+<text x="364.0" y="141.0" font-size="12.5" fill="#64748b" text-anchor="start">GetMetrics 先确认驱动声</text>
+<text x="364.0" y="159.1" font-size="12.5" fill="#64748b" text-anchor="start">明了统计能力，再调用 RPC，</text>
+<text x="364.0" y="177.2" font-size="12.5" fill="#64748b" text-anchor="start">超时 2 分钟</text>
+<path d="M330.0,162.8 L347.0,162.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="560.0" y="96.0" width="190.0" height="133.6" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="574.0" y="121.0" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">CSI Node 插件</text>
+<text x="574.0" y="141.0" font-size="12.5" fill="#64748b" text-anchor="start">NodeGetVolumeStats 返</text>
+<text x="574.0" y="159.1" font-size="12.5" fill="#64748b" text-anchor="start">回 BYTES / INODES 两组</text>
+<text x="574.0" y="177.2" font-size="12.5" fill="#64748b" text-anchor="start">usage</text>
+<path d="M540.0,162.8 L557.0,162.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="770.0" y="96.0" width="190.0" height="133.6" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="784.0" y="121.0" font-size="14" fill="#059669" text-anchor="start" font-weight="700">输出</text>
+<text x="784.0" y="141.0" font-size="12.5" fill="#64748b" text-anchor="start">/stats/summary 的</text>
+<text x="784.0" y="159.1" font-size="12.5" fill="#64748b" text-anchor="start">volume 段，以及按 PVC</text>
+<text x="784.0" y="177.2" font-size="12.5" fill="#64748b" text-anchor="start">去重的</text>
+<text x="784.0" y="195.4" font-size="12.5" fill="#64748b" text-anchor="start">kubelet_volume_stats</text>
+<text x="784.0" y="213.5" font-size="12.5" fill="#64748b" text-anchor="start">指标</text>
+<path d="M750.0,162.8 L767.0,162.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="24.0" y="259.6" width="108.0" height="97.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="78.0" y="304.3" font-size="14" fill="#0d9488" text-anchor="middle" font-weight="700">卷健康</text>
+<text x="78.0" y="324.3" font-size="11.5" fill="#64748b" text-anchor="middle">Alpha gate</text>
+<text x="78.0" y="340.3" font-size="11.5" fill="#64748b" text-anchor="middle">默认关</text>
+<rect x="140.0" y="259.6" width="190.0" height="97.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="154.0" y="284.6" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">volumehealth</text>
+<text x="154.0" y="304.6" font-size="12.5" fill="#64748b" text-anchor="start">manager 起 5 个 worker，</text>
+<text x="154.0" y="322.8" font-size="12.5" fill="#64748b" text-anchor="start">每个 probeInterval 把</text>
+<text x="154.0" y="340.9" font-size="12.5" fill="#64748b" text-anchor="start">已挂载的 CSI 卷入队</text>
+<rect x="350.0" y="259.6" width="190.0" height="97.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="364.0" y="284.6" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">HealthClient</text>
+<text x="364.0" y="304.6" font-size="12.5" fill="#64748b" text-anchor="start">先确认驱动声明了卷健康 /</text>
+<text x="364.0" y="322.8" font-size="12.5" fill="#64748b" text-anchor="start">存储健康能力，再调用对应</text>
+<text x="364.0" y="340.9" font-size="12.5" fill="#64748b" text-anchor="start">RPC</text>
+<path d="M330.0,308.3 L347.0,308.3" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="560.0" y="259.6" width="190.0" height="97.4" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="574.0" y="284.6" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">CSI Node 插件</text>
+<text x="574.0" y="304.6" font-size="12.5" fill="#64748b" text-anchor="start">NodeGetVolumeHealth</text>
+<text x="574.0" y="322.8" font-size="12.5" fill="#64748b" text-anchor="start">返回每条异常的状态、</text>
+<text x="574.0" y="340.9" font-size="12.5" fill="#64748b" text-anchor="start">reason 和 message</text>
+<path d="M540.0,308.3 L557.0,308.3" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="770.0" y="259.6" width="190.0" height="97.4" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="784.0" y="284.6" font-size="14" fill="#059669" text-anchor="start" font-weight="700">输出</text>
+<text x="784.0" y="304.6" font-size="12.5" fill="#64748b" text-anchor="start">Pod 的 volumeStatuses</text>
+<text x="784.0" y="322.8" font-size="12.5" fill="#64748b" text-anchor="start">健康状态；CSINode 的存储</text>
+<text x="784.0" y="340.9" font-size="12.5" fill="#64748b" text-anchor="start">健康状态</text>
+<path d="M750.0,308.3 L767.0,308.3" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="24.0" y="387.0" width="108.0" height="115.5" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="78.0" y="440.8" font-size="14" fill="#2563eb" text-anchor="middle" font-weight="700">卷数上限</text>
+<text x="78.0" y="460.8" font-size="11.5" fill="#64748b" text-anchor="middle">注册时一次</text>
+<text x="78.0" y="476.8" font-size="11.5" fill="#64748b" text-anchor="middle">+ 可选周期刷新</text>
+<rect x="140.0" y="387.0" width="190.0" height="115.5" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="154.0" y="412.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">kubelet</text>
+<text x="154.0" y="432.0" font-size="12.5" fill="#64748b" text-anchor="start">插件注册时调用一次；</text>
+<text x="154.0" y="450.1" font-size="12.5" fill="#64748b" text-anchor="start">CSIDriver 设置了更新周</text>
+<text x="154.0" y="468.2" font-size="12.5" fill="#64748b" text-anchor="start">期时由 csiNodeUpdater</text>
+<text x="154.0" y="486.4" font-size="12.5" fill="#64748b" text-anchor="start">周期刷新</text>
+<rect x="350.0" y="387.0" width="190.0" height="115.5" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="364.0" y="412.0" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">CSI Node 插件</text>
+<text x="364.0" y="432.0" font-size="12.5" fill="#64748b" text-anchor="start">NodeGetInfo 返回</text>
+<text x="364.0" y="450.1" font-size="12.5" fill="#64748b" text-anchor="start">max_volumes_per_node</text>
+<path d="M330.0,444.8 L347.0,444.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="560.0" y="387.0" width="190.0" height="115.5" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="574.0" y="412.0" font-size="14" fill="#059669" text-anchor="start" font-weight="700">CSINode</text>
+<text x="574.0" y="432.0" font-size="12.5" fill="#64748b" text-anchor="start">每个驱动条目的</text>
+<text x="574.0" y="450.1" font-size="12.5" fill="#64748b" text-anchor="start">allocatable.count</text>
+<path d="M540.0,444.8 L557.0,444.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="770.0" y="387.0" width="190.0" height="115.5" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="784.0" y="412.0" font-size="14" fill="#ea580c" text-anchor="start" font-weight="700">scheduler</text>
+<text x="784.0" y="432.0" font-size="12.5" fill="#64748b" text-anchor="start">NodeVolumeLimits 插件：</text>
+<text x="784.0" y="450.1" font-size="12.5" fill="#64748b" text-anchor="start">已用 + 新增 &gt; count 时</text>
+<text x="784.0" y="468.2" font-size="12.5" fill="#64748b" text-anchor="start">Unschedulable</text>
+<path d="M750.0,444.8 L767.0,444.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="24.0" y="532.5" width="108.0" height="115.5" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+<text x="78.0" y="586.2" font-size="14" fill="#dc2626" text-anchor="middle" font-weight="700">节点故障</text>
+<text x="78.0" y="606.2" font-size="11.5" fill="#64748b" text-anchor="middle">node-1 NotReady</text>
+<rect x="140.0" y="532.5" width="190.0" height="115.5" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="154.0" y="557.5" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">node-lifecycle</text>
+<text x="154.0" y="577.5" font-size="12.5" fill="#64748b" text-anchor="start">节点 50 秒没有更新状态，</text>
+<text x="154.0" y="595.6" font-size="12.5" fill="#64748b" text-anchor="start">Ready 条件改为 Unknown</text>
+<rect x="350.0" y="532.5" width="190.0" height="115.5" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="364.0" y="557.5" font-size="14" fill="#ea580c" text-anchor="start" font-weight="700">AD reconciler</text>
+<text x="364.0" y="577.5" font-size="12.5" fill="#64748b" text-anchor="start">卷仍被节点报告为已挂载时</text>
+<text x="364.0" y="595.6" font-size="12.5" fill="#64748b" text-anchor="start">等待；超过 6 分钟或节点带</text>
+<text x="364.0" y="613.8" font-size="12.5" fill="#64748b" text-anchor="start">out-of-service 污点才</text>
+<text x="364.0" y="631.9" font-size="12.5" fill="#64748b" text-anchor="start">强制 detach</text>
+<path d="M330.0,590.2 L347.0,590.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="560.0" y="532.5" width="190.0" height="115.5" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="574.0" y="557.5" font-size="14" fill="#ea580c" text-anchor="start" font-weight="700">PodGC</text>
+<text x="574.0" y="577.5" font-size="12.5" fill="#64748b" text-anchor="start">节点 NotReady 且带</text>
+<text x="574.0" y="595.6" font-size="12.5" fill="#64748b" text-anchor="start">out-of-service 污点时</text>
+<text x="574.0" y="613.8" font-size="12.5" fill="#64748b" text-anchor="start">删除 Terminating 的</text>
+<text x="574.0" y="631.9" font-size="12.5" fill="#64748b" text-anchor="start">Pod</text>
+<path d="M540.0,590.2 L557.0,590.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="770.0" y="532.5" width="190.0" height="115.5" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="784.0" y="557.5" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">external-attacher</text>
+<text x="784.0" y="577.5" font-size="12.5" fill="#64748b" text-anchor="start">VolumeAttachment 被删</text>
+<text x="784.0" y="595.6" font-size="12.5" fill="#64748b" text-anchor="start">除后调用 Controller-</text>
+<text x="784.0" y="613.8" font-size="12.5" fill="#64748b" text-anchor="start">UnpublishVolume</text>
+<path d="M750.0,590.2 L767.0,590.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="140.0" y="678.0" width="132.5" height="26.0" rx="13" fill="#eff6ff" stroke="#2563eb" stroke-width="1"/>
+<text x="206.2" y="695.5" font-size="12.5" fill="#2563eb" text-anchor="middle">kubelet / 控制面</text>
+<rect x="284.5" y="678.0" width="150.0" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="359.5" y="695.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">CSI 驱动 / sidecar</text>
+<rect x="446.5" y="678.0" width="70.0" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="481.5" y="695.5" font-size="12.5" fill="#059669" text-anchor="middle">结果对象</text>
+<rect x="528.5" y="678.0" width="120.0" height="26.0" rx="13" fill="#fff7ed" stroke="#ea580c" stroke-width="1"/>
+<text x="588.5" y="695.5" font-size="12.5" fill="#ea580c" text-anchor="middle">可恢复的异常处理</text>
+<rect x="660.5" y="678.0" width="82.5" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="701.8" y="695.5" font-size="12.5" fill="#0d9488" text-anchor="middle">需开 gate</text>
+</svg>

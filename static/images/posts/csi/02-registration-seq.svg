@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 762" width="1000" height="762" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="762" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">驱动注册时序：从 reg.sock 出现到 CSINode 写好</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">编号即先后；kubelet 内部的四个模块是蓝色，跨进程的调用用驱动或 registrar 的颜色标出</text>
+<rect x="37.0" y="100.0" width="86.0" height="54.0" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="80.0" y="123.5" font-size="12.5" fill="#059669" text-anchor="middle" font-weight="700">hostpath</text>
+<text x="80.0" y="139.5" font-size="12.5" fill="#059669" text-anchor="middle" font-weight="700">驱动容器</text>
+<rect x="144.0" y="100.0" width="112.0" height="54.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="200.0" y="123.5" font-size="12.5" fill="#7c3aed" text-anchor="middle" font-weight="700">node-driver-</text>
+<text x="200.0" y="139.5" font-size="12.5" fill="#7c3aed" text-anchor="middle" font-weight="700">registrar</text>
+<rect x="281.1" y="100.0" width="77.8" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="320.0" y="123.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">plugin</text>
+<text x="320.0" y="139.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">watcher</text>
+<rect x="392.9" y="100.0" width="94.2" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="440.0" y="123.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">DSW / ASW</text>
+<text x="440.0" y="139.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">缓存</text>
+<rect x="508.8" y="100.0" width="102.5" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="560.0" y="131.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">reconciler</text>
+<rect x="632.9" y="100.0" width="94.2" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="680.0" y="123.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">operation</text>
+<text x="680.0" y="139.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">executor</text>
+<rect x="744.0" y="100.0" width="112.0" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="800.0" y="115.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">csi</text>
+<text x="800.0" y="131.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">Registration</text>
+<text x="800.0" y="147.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">Handler</text>
+<rect x="872.9" y="100.0" width="94.2" height="54.0" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="920.0" y="123.5" font-size="12.5" fill="#475569" text-anchor="middle" font-weight="700">kube-</text>
+<text x="920.0" y="139.5" font-size="12.5" fill="#475569" text-anchor="middle" font-weight="700">apiserver</text>
+<rect x="262.0" y="90.0" width="596.0" height="74.0" rx="8" fill="none" stroke="#2563eb" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="270.0" y="86.0" font-size="11.5" fill="#2563eb" text-anchor="start">kubelet 进程</text>
+<line x1="80.0" y1="154.0" x2="80.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="200.0" y1="154.0" x2="200.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="320.0" y1="154.0" x2="320.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="440.0" y1="154.0" x2="440.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="560.0" y1="154.0" x2="560.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="680.0" y1="154.0" x2="680.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="800.0" y1="154.0" x2="800.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="920.0" y1="154.0" x2="920.0" y2="694.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M200.0,184.0 L86.0,184.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="20.0" y="163.0" width="290.4" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="165.2" y="176.0" font-size="12" fill="#1e293b" text-anchor="middle">1 GetPluginInfo → hostpath.csi.k8s.io</text>
+<path d="M200.0,224.0 L314.0,224.0" stroke="#7c3aed" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="37.2" y="203.0" width="445.6" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="260.0" y="216.0" font-size="12" fill="#1e293b" text-anchor="middle">2 Listen …/hostpath.csi.k8s.io-reg.sock（fsnotify Create）</text>
+<path d="M320.0,264.0 L434.0,264.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="271.7" y="243.0" width="216.6" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="380.0" y="256.0" font-size="12" fill="#1e293b" text-anchor="middle">3 AddOrUpdatePlugin：新 UUID</text>
+<path d="M560.0,304.0 L446.0,304.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="398.1" y="283.0" width="203.9" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="500.0" y="296.0" font-size="12" fill="#1e293b" text-anchor="middle">4 每 1s：ASW 里没有这个 UUID</text>
+<path d="M560.0,344.0 L674.0,344.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="455.7" y="323.0" width="328.5" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="620.0" y="336.0" font-size="12" fill="#1e293b" text-anchor="middle">5 RegisterPlugin（goroutinemap 去重 + 退避）</text>
+<path d="M680.0,384.0 L206.0,384.0" stroke="#7c3aed" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="207.0" y="363.0" width="465.9" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="440.0" y="376.0" font-size="12" fill="#1e293b" text-anchor="middle">6 GetInfo → Type=CSIPlugin, Endpoint=…/csi-hostpath/csi.sock</text>
+<path d="M680.0,424.0 L794.0,424.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="633.0" y="403.0" width="214.1" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="740.0" y="416.0" font-size="12" fill="#1e293b" text-anchor="middle">7 ValidatePlugin：版本 1.0.0</text>
+<path d="M680.0,464.0 L446.0,464.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="498.8" y="443.0" width="122.5" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="560.0" y="456.0" font-size="12" fill="#1e293b" text-anchor="middle">8 ASW.AddPlugin</text>
+<path d="M680.0,504.0 L794.0,504.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="674.9" y="483.0" width="130.1" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="740.0" y="496.0" font-size="12" fill="#1e293b" text-anchor="middle">9 RegisterPlugin</text>
+<path d="M800.0,544.0 L86.0,544.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="283.4" y="523.0" width="313.3" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="440.0" y="536.0" font-size="12" fill="#1e293b" text-anchor="middle">10 NodeGetInfo → nodeId=node-1, topology</text>
+<path d="M800.0,584.0 L914.0,584.0" stroke="#0d9488" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="765.7" y="563.0" width="188.6" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="860.0" y="576.0" font-size="12" fill="#1e293b" text-anchor="middle">11 Node 注解 + 拓扑 label</text>
+<path d="M800.0,624.0 L914.0,624.0" stroke="#0d9488" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="738.0" y="603.0" width="242.0" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="859.0" y="616.0" font-size="12" fill="#1e293b" text-anchor="middle">12 CSINode.spec.drivers 追加条目</text>
+<path d="M680.0,664.0 L206.0,664.0" stroke="#7c3aed" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="245.2" y="643.0" width="389.6" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="440.0" y="656.0" font-size="12" fill="#1e293b" text-anchor="middle">13 NotifyRegistrationStatus(PluginRegistered=true)</text>
+<text x="24.0" y="712.0" font-size="12" fill="#ea580c" text-anchor="start" font-weight="700">任一步失败：</text>
+<text x="103.6" y="712.0" font-size="12" fill="#64748b" text-anchor="start">7 或 9 失败时调 NotifyRegistrationStatus(false)，registrar 收到后 os.Exit(1)，容器重启后从 1 重来。</text>
+<text x="24.0" y="732.0" font-size="12" fill="#64748b" text-anchor="start" font-weight="700">退避：</text>
+<text x="65.8" y="732.0" font-size="12" fill="#64748b" text-anchor="start">同一个 socketPath 的 RegisterPlugin 失败后，goroutinemap 按 500ms 起、翻倍、上限 2m2s 退避。</text>
+</svg>

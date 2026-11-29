@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1198" width="1000" height="1198" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="1198" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">external-provisioner：从 selected-node 到一块 PV</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">左边是 sidecar 内部的五步，右边是每一步读写的 API 对象；宿主机的路径只是驱动的事，sidecar 不关心</text>
+<rect x="20.0" y="96.0" width="330.0" height="104.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="34.0" y="122.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">PVC demo/data-pg-0</text>
+<text x="34.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">selected-node: node-1</text>
+<text x="34.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">storage-provisioner:</text>
+<text x="34.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">hostpath.csi.k8s.io</text>
+<rect x="20.0" y="212.4" width="330.0" height="86.2" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="34.0" y="238.4" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">StorageClass csi-hostpath-sc</text>
+<text x="34.0" y="258.4" font-size="12.5" fill="#64748b" text-anchor="start">provisioner、parameters: kind=fast</text>
+<text x="34.0" y="276.5" font-size="12.5" fill="#64748b" text-anchor="start">reclaimPolicy: Delete</text>
+<rect x="20.0" y="328.8" width="330.0" height="86.2" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="34.0" y="354.8" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">CSINode node-1</text>
+<text x="34.0" y="374.8" font-size="12.5" fill="#64748b" text-anchor="start">topologyKeys: topology.hostpath.csi/node</text>
+<text x="34.0" y="392.9" font-size="12.5" fill="#64748b" text-anchor="start">驱动注册在 node-1</text>
+<text x="362.0" y="200.4" font-size="11.5" fill="#64748b" text-anchor="start">informer 缓存</text>
+<text x="362.0" y="218.4" font-size="11.5" fill="#64748b" text-anchor="start">（sidecar 只读）</text>
+<rect x="20.0" y="455.1" width="470.0" height="86.2" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="481.1" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">shouldProvision</text>
+<text x="34.0" y="501.1" font-size="12.5" fill="#64748b" text-anchor="start">PVC 没绑定 + 注解是自己的驱动名</text>
+<text x="34.0" y="519.2" font-size="12.5" fill="#64748b" text-anchor="start">WaitForFirstConsumer 还要求 selected-node 非空</text>
+<rect x="20.0" y="575.4" width="470.0" height="104.4" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="601.4" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">prepareProvision</text>
+<text x="34.0" y="621.4" font-size="12.5" fill="#64748b" text-anchor="start">makeVolumeName → pvc-&lt;uid&gt;</text>
+<text x="34.0" y="639.5" font-size="12.5" fill="#64748b" text-anchor="start">capacity_range、volume_capabilities</text>
+<text x="34.0" y="657.6" font-size="12.5" fill="#64748b" text-anchor="start">GenerateAccessibilityRequirements</text>
+<rect x="20.0" y="713.8" width="470.0" height="86.2" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="34.0" y="739.8" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">CreateVolume（gRPC）</text>
+<text x="34.0" y="759.8" font-size="12.5" fill="#64748b" text-anchor="start">要求幂等：同名同参数必须返回同一块卷</text>
+<text x="34.0" y="777.9" font-size="12.5" fill="#64748b" text-anchor="start">hostpath 用 state.json 查，nfs 用目录</text>
+<rect x="20.0" y="834.0" width="470.0" height="86.2" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="34.0" y="860.0" font-size="14" fill="#059669" text-anchor="start" font-weight="700">构造 PV 对象</text>
+<text x="34.0" y="880.0" font-size="12.5" fill="#64748b" text-anchor="start">spec.csi.volumeHandle、nodeAffinity</text>
+<text x="34.0" y="898.1" font-size="12.5" fill="#64748b" text-anchor="start">claimRef、reclaimPolicy、provisioned-by</text>
+<rect x="20.0" y="954.2" width="470.0" height="86.2" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="34.0" y="980.2" font-size="14" fill="#059669" text-anchor="start" font-weight="700">StoreVolume</text>
+<text x="34.0" y="1000.2" font-size="12.5" fill="#64748b" text-anchor="start">POST PersistentVolume</text>
+<text x="34.0" y="1018.4" font-size="12.5" fill="#64748b" text-anchor="start">失败按错误码决定重试方式</text>
+<path d="M255.0,541.4 L255.0,571.4" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M255.0,679.8 L255.0,709.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M255.0,800.0 L255.0,830.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M255.0,920.2 L255.0,950.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="560.0" y="455.1" width="420.0" height="86.2" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="574.0" y="481.1" font-size="14" fill="#475569" text-anchor="start" font-weight="700">不满足就返回 false</text>
+<text x="574.0" y="501.1" font-size="12.5" fill="#64748b" text-anchor="start">调度器继续等；PVC 停在 Pending</text>
+<text x="574.0" y="519.2" font-size="12.5" fill="#64748b" text-anchor="start">provisioner 不进这一步</text>
+<rect x="560.0" y="571.4" width="420.0" height="122.5" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="574.0" y="597.4" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">CreateVolumeRequest</text>
+<text x="574.0" y="617.4" font-size="12.5" fill="#64748b" text-anchor="start">name: pvc-7c1e2b3a-...</text>
+<text x="574.0" y="635.5" font-size="12.5" fill="#64748b" text-anchor="start">capacity_range.required_bytes: 5368709120</text>
+<text x="574.0" y="653.6" font-size="12.5" fill="#64748b" text-anchor="start">parameters: kind=fast（前缀键已剥离）</text>
+<text x="574.0" y="671.8" font-size="12.5" fill="#64748b" text-anchor="start">accessibility_requirements.requisite</text>
+<rect x="560.0" y="723.9" width="420.0" height="104.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="574.0" y="749.9" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">CreateVolumeResponse</text>
+<text x="574.0" y="769.9" font-size="12.5" fill="#64748b" text-anchor="start">volume_id: 8f1c...（驱动的编码）</text>
+<text x="574.0" y="788.0" font-size="12.5" fill="#64748b" text-anchor="start">capacity_bytes: 5368709120</text>
+<text x="574.0" y="806.1" font-size="12.5" fill="#64748b" text-anchor="start">accessible_topology: 本节点</text>
+<rect x="560.0" y="858.2" width="420.0" height="104.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="574.0" y="884.2" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">PersistentVolume</text>
+<text x="574.0" y="904.2" font-size="12.5" fill="#64748b" text-anchor="start">pvc-7c1e2b3a-...</text>
+<text x="574.0" y="922.4" font-size="12.5" fill="#64748b" text-anchor="start">nodeAffinity In [node-1]</text>
+<text x="574.0" y="940.5" font-size="12.5" fill="#64748b" text-anchor="start">claimRef → data-pg-0</text>
+<rect x="560.0" y="992.6" width="420.0" height="86.2" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="574.0" y="1018.6" font-size="14" fill="#475569" text-anchor="start" font-weight="700">PV 控制器接手（06 篇）</text>
+<text x="574.0" y="1038.6" font-size="12.5" fill="#64748b" text-anchor="start">watch 到新 PV，claimRef 指向 data-pg-0</text>
+<text x="574.0" y="1056.8" font-size="12.5" fill="#64748b" text-anchor="start">给 PVC 写 volumeName 与 bind-completed</text>
+<path d="M490.0,498.2 L556.0,498.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M490.0,627.6 L556.0,632.6" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M490.0,756.9 L556.0,776.1" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M490.0,877.1 L556.0,910.4" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M490.0,997.4 L556.0,1035.8" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="20.0" y="1066.5" width="470.0" height="104.4" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.2"/>
+<text x="34.0" y="1092.5" font-size="14" fill="#ea580c" text-anchor="start" font-weight="700">错误码 → 重试语义（checkError）</text>
+<text x="34.0" y="1112.5" font-size="12.5" fill="#64748b" text-anchor="start">ResourceExhausted + 可重排 → 删 selected-node</text>
+<text x="34.0" y="1130.6" font-size="12.5" fill="#64748b" text-anchor="start">Canceled/DeadlineExceeded/Unavailable/Aborted → 后台重试</text>
+<text x="34.0" y="1148.8" font-size="12.5" fill="#64748b" text-anchor="start">其余 → 结束本轮，等下次事件</text>
+<path d="M255.0,1040.5 L255.0,1062.5" stroke="#ea580c" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+</svg>

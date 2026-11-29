@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 802" width="1000" height="802" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="802" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">pg-0 被删除后：挂载、附着、存储依次拆除</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">右列是每一步之后对象的状态；箭头标签是这一步调用的 RPC 或写入的字段</text>
+<rect x="230.0" y="162.0" width="764.0" height="194.0" rx="6" fill="#fbfdff" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="986.0" y="351.0" font-size="10.5" fill="#2563eb" text-anchor="end" font-weight="700">节点侧：先拆挂载</text>
+<rect x="230.0" y="362.0" width="764.0" height="154.0" rx="6" fill="#fbfdff" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="986.0" y="511.0" font-size="10.5" fill="#7c3aed" text-anchor="end" font-weight="700">控制面：detach</text>
+<rect x="230.0" y="522.0" width="764.0" height="210.0" rx="6" fill="#fbfdff" stroke="#cbd5e1" stroke-width="0.8"/>
+<text x="986.0" y="727.0" font-size="10.5" fill="#0d9488" text-anchor="end" font-weight="700">回收：PV 与后端存储</text>
+<rect x="236.0" y="96.0" width="120.0" height="50.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.3"/>
+<text x="296.0" y="117.0" font-size="12" fill="#2563eb" text-anchor="middle" font-weight="700">kubelet</text>
+<text x="296.0" y="133.0" font-size="9" fill="#64748b" text-anchor="middle">node-1</text>
+<line x1="296.0" y1="146.0" x2="296.0" y2="732.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="354.0" y="96.0" width="120.0" height="50.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="414.0" y="117.0" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">hostpath 驱动</text>
+<text x="414.0" y="133.0" font-size="9" fill="#64748b" text-anchor="middle">NodeServer</text>
+<line x1="414.0" y1="146.0" x2="414.0" y2="732.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="472.0" y="96.0" width="120.0" height="50.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.3"/>
+<text x="532.0" y="117.0" font-size="12" fill="#2563eb" text-anchor="middle" font-weight="700">AD 控制器</text>
+<text x="532.0" y="133.0" font-size="9" fill="#64748b" text-anchor="middle">c-m 组件</text>
+<line x1="532.0" y1="146.0" x2="532.0" y2="732.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="590.0" y="96.0" width="120.0" height="50.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.3"/>
+<text x="650.0" y="117.0" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">attacher</text>
+<text x="650.0" y="133.0" font-size="9" fill="#64748b" text-anchor="middle">sidecar</text>
+<line x1="650.0" y1="146.0" x2="650.0" y2="732.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="708.0" y="96.0" width="120.0" height="50.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.3"/>
+<text x="768.0" y="117.0" font-size="12" fill="#2563eb" text-anchor="middle" font-weight="700">PV 控制器</text>
+<text x="768.0" y="133.0" font-size="9" fill="#64748b" text-anchor="middle">pv-protection</text>
+<line x1="768.0" y1="146.0" x2="768.0" y2="732.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="830.0" y="96.0" width="120.0" height="50.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.3"/>
+<text x="890.0" y="117.0" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">provisioner</text>
+<text x="890.0" y="133.0" font-size="9" fill="#64748b" text-anchor="middle">sidecar</text>
+<line x1="890.0" y1="146.0" x2="890.0" y2="732.0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="14.0" y="117.0" font-size="12" fill="#1e293b" text-anchor="start" font-weight="700">对象状态</text>
+<text x="14.0" y="133.0" font-size="9.5" fill="#64748b" text-anchor="start">每一步之后</text>
+<line x1="14.0" y1="146.0" x2="220.0" y2="146.0" stroke="#94a3b8" stroke-width="1"/>
+<text x="232.0" y="186.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">1</text>
+<rect x="14.0" y="169.0" width="114.5" height="26.0" rx="13" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<text x="71.2" y="186.5" font-size="10.5" fill="#475569" text-anchor="middle">pod Terminating</text>
+<path d="M248.0,190.0 L292.0,190.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="250.0" y="175.0" font-size="10.5" fill="#1e293b" text-anchor="start">kubectl delete pod pg-0</text>
+<text x="232.0" y="226.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">2</text>
+<rect x="292.0" y="210.0" width="234.2" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="302.0" y="225.0" font-size="10.5" fill="#0d9488" text-anchor="start">SyncTerminatedPod → WaitForUnmount</text>
+<text x="232.0" y="266.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">3</text>
+<path d="M296.0,262.0 L410.0,262.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="304.0" y="255.0" font-size="10.5" fill="#1e293b" text-anchor="start">NodeUnpublishVolume(targetPath)</text>
+<text x="232.0" y="306.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">4</text>
+<path d="M296.0,302.0 L410.0,302.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="304.0" y="295.0" font-size="10.5" fill="#1e293b" text-anchor="start">NodeUnstageVolume(globalmount)</text>
+<text x="232.0" y="346.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">5</text>
+<rect x="14.0" y="329.0" width="122.9" height="26.0" rx="13" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<text x="75.4" y="346.5" font-size="10.5" fill="#475569" text-anchor="middle">volumesInUse 更新</text>
+<rect x="292.0" y="330.0" width="219.5" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="302.0" y="345.0" font-size="10.5" fill="#0d9488" text-anchor="start">node.status.volumesInUse 去掉该卷</text>
+<text x="232.0" y="386.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">6</text>
+<rect x="528.0" y="370.0" width="257.3" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="538.0" y="385.0" font-size="10.5" fill="#0d9488" text-anchor="start">ASW 里 MountedByNode=false，可以 detach</text>
+<text x="232.0" y="426.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">7</text>
+<rect x="14.0" y="409.0" width="89.3" height="26.0" rx="13" fill="#fff7ed" stroke="#ea580c" stroke-width="1"/>
+<text x="58.6" y="426.5" font-size="10.5" fill="#ea580c" text-anchor="middle">VA deleting</text>
+<path d="M532.0,422.0 L646.0,422.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="540.0" y="415.0" font-size="10.5" fill="#1e293b" text-anchor="start">删除 VolumeAttachment</text>
+<text x="232.0" y="466.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">8</text>
+<path d="M650.0,462.0 L418.0,462.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="345.9" y="455.0" font-size="10.5" fill="#1e293b" text-anchor="start">ControllerUnpublishVolume(volumeHandle, nodeID)</text>
+<text x="232.0" y="506.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">9</text>
+<rect x="14.0" y="489.0" width="59.9" height="26.0" rx="13" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<text x="44.0" y="506.5" font-size="10.5" fill="#475569" text-anchor="middle">VA 消失</text>
+<rect x="646.0" y="490.0" width="198.5" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="656.0" y="505.0" font-size="10.5" fill="#0d9488" text-anchor="start">markAsDetached 先去 finalizer</text>
+<text x="232.0" y="546.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">10</text>
+<rect x="14.0" y="529.0" width="89.3" height="26.0" rx="13" fill="#fff7ed" stroke="#ea580c" stroke-width="1"/>
+<text x="58.6" y="546.5" font-size="10.5" fill="#ea580c" text-anchor="middle">PV Released</text>
+<rect x="717.4" y="530.0" width="242.6" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="727.4" y="545.0" font-size="10.5" fill="#0d9488" text-anchor="start">PVC 删除后 claim==nil：PV 转 Released</text>
+<text x="232.0" y="586.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">11</text>
+<rect x="740.5" y="570.0" width="219.5" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="750.5" y="585.0" font-size="10.5" fill="#0d9488" text-anchor="start">pv-protection：phase≠Bound 即放行</text>
+<text x="232.0" y="626.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">12</text>
+<rect x="719.5" y="610.0" width="240.5" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="729.5" y="625.0" font-size="10.5" fill="#0d9488" text-anchor="start">shouldDelete：Released + Delete 策略</text>
+<text x="232.0" y="666.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">13</text>
+<path d="M890.0,662.0 L418.0,662.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="743.4" y="655.0" font-size="10.5" fill="#1e293b" text-anchor="start">DeleteVolume(volumeId)</text>
+<text x="232.0" y="706.0" font-size="10" fill="#64748b" text-anchor="start" font-weight="700">14</text>
+<rect x="14.0" y="689.0" width="59.9" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="44.0" y="706.5" font-size="10.5" fill="#059669" text-anchor="middle">PV 消失</text>
+<rect x="713.2" y="690.0" width="246.8" height="22.0" rx="5" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="723.2" y="705.0" font-size="10.5" fill="#0d9488" text-anchor="start">删 PV 对象，去掉 provisioner finalizer</text>
+<rect x="14.0" y="764.0" width="91.4" height="26.0" rx="13" fill="#eff6ff" stroke="#2563eb" stroke-width="1"/>
+<text x="59.7" y="781.5" font-size="10.5" fill="#2563eb" text-anchor="middle">in-tree 组件</text>
+<rect x="113.4" y="764.0" width="64.1" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="145.4" y="781.5" font-size="10.5" fill="#7c3aed" text-anchor="middle">sidecar</text>
+<rect x="185.5" y="764.0" width="62.0" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="216.5" y="781.5" font-size="10.5" fill="#7c3aed" text-anchor="middle">驱动进程</text>
+<rect x="255.5" y="764.0" width="83.0" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="297.0" y="781.5" font-size="10.5" fill="#0d9488" text-anchor="middle">组件内部判断</text>
+<text x="988.0" y="781.0" font-size="10.5" fill="#64748b" text-anchor="end">实线箭头 = 调用或写入；虚线箭头 = 读到的状态变化</text>
+</svg>

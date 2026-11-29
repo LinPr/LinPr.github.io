@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 764" width="1000" height="764" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="764" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">PVC 刚创建时：三个组件，两个注解</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">StatefulSet 控制器建 PVC，apiserver 加 finalizer，PV 控制器按 volumeBindingMode 决定写不写 storage-provisioner</text>
+<rect x="20.0" y="96.0" width="300.0" height="104.4" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="34.0" y="122.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">StatefulSet 控制器</text>
+<text x="34.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">CreateStatefulPod</text>
+<text x="34.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">→ createPersistentVolumeClaims</text>
+<text x="34.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">先建 PVC data-pg-0，再建 Pod pg-0</text>
+<rect x="355.0" y="96.0" width="300.0" height="104.4" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="369.0" y="122.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">kube-apiserver 准入</text>
+<text x="369.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">StorageObjectInUseProtection</text>
+<text x="369.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">admitPVC 追加 finalizer</text>
+<text x="369.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">kubernetes.io/pvc-protection</text>
+<rect x="690.0" y="96.0" width="300.0" height="104.4" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="704.0" y="122.0" font-size="14" fill="#0d9488" text-anchor="start" font-weight="700">PVC demo/data-pg-0</text>
+<text x="704.0" y="142.0" font-size="12.5" fill="#64748b" text-anchor="start">status.phase: Pending</text>
+<text x="704.0" y="160.1" font-size="12.5" fill="#64748b" text-anchor="start">storageClassName: csi-hostpath-sc</text>
+<text x="704.0" y="178.2" font-size="12.5" fill="#64748b" text-anchor="start">spec.volumeName 为空</text>
+<path d="M320.0,148.2 L351.0,148.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<path d="M655.0,148.2 L686.0,148.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="337.5" y="140.2" font-size="11.5" fill="#64748b" text-anchor="middle">POST</text>
+<text x="672.5" y="140.2" font-size="11.5" fill="#64748b" text-anchor="middle">存储</text>
+<rect x="220.0" y="250.0" width="560.0" height="122.5" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="234.0" y="276.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">PV 控制器（kube-controller-manager）</text>
+<text x="234.0" y="296.0" font-size="12.5" fill="#64748b" text-anchor="start">触发：claim informer 的 Add/Update 事件，或每 15s 一次 resync</text>
+<text x="234.0" y="314.1" font-size="12.5" fill="#64748b" text-anchor="start">syncClaim → syncUnboundClaim</text>
+<text x="234.0" y="332.2" font-size="12.5" fill="#64748b" text-anchor="start">IsDelayBindingMode 查 StorageClass 的 volumeBindingMode</text>
+<text x="234.0" y="350.4" font-size="12.5" fill="#64748b" text-anchor="start">findBestMatchForClaim(claim, delayBinding) 找现成 PV</text>
+<path d="M840.0,200.4 L840.0,311.2 L784.0,311.2" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="848.0" y="230.4" font-size="11.5" fill="#64748b" text-anchor="start">watch</text>
+<rect x="20.0" y="470.0" width="300.0" height="122.5" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="34.0" y="496.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">WaitForFirstConsumer</text>
+<text x="34.0" y="516.0" font-size="12.5" fill="#64748b" text-anchor="start">PVC 上没有 selected-node</text>
+<text x="34.0" y="534.1" font-size="12.5" fill="#64748b" text-anchor="start">emitEventForUnboundDelayBindingClaim</text>
+<text x="34.0" y="552.2" font-size="12.5" fill="#64748b" text-anchor="start">只发 Normal 事件，保持 Pending</text>
+<text x="34.0" y="570.4" font-size="12.5" fill="#64748b" text-anchor="start">不写任何注解</text>
+<rect x="355.0" y="470.0" width="300.0" height="122.5" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="369.0" y="496.0" font-size="14" fill="#059669" text-anchor="start" font-weight="700">WaitForFirstConsumer</text>
+<text x="369.0" y="516.0" font-size="12.5" fill="#64748b" text-anchor="start">PVC 上已有 selected-node</text>
+<text x="369.0" y="534.1" font-size="12.5" fill="#64748b" text-anchor="start">provisionClaim → setClaimProvisioner</text>
+<text x="369.0" y="552.2" font-size="12.5" fill="#64748b" text-anchor="start">写 storage-provisioner 两个注解</text>
+<text x="369.0" y="570.4" font-size="12.5" fill="#64748b" text-anchor="start">发 ExternalProvisioning 事件</text>
+<rect x="690.0" y="470.0" width="300.0" height="122.5" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="704.0" y="496.0" font-size="14" fill="#2563eb" text-anchor="start" font-weight="700">Immediate</text>
+<text x="704.0" y="516.0" font-size="12.5" fill="#64748b" text-anchor="start">同样进 case 2，立刻写注解</text>
+<text x="704.0" y="534.1" font-size="12.5" fill="#64748b" text-anchor="start">但 PVC 上没有 selected-node</text>
+<text x="704.0" y="552.2" font-size="12.5" fill="#64748b" text-anchor="start">卷建在哪由 external-provisioner</text>
+<text x="704.0" y="570.4" font-size="12.5" fill="#64748b" text-anchor="start">和驱动自己决定</text>
+<line x1="500.0" y1="372.5" x2="500.0" y2="427.2" stroke="#94a3b8" stroke-width="1.6"/>
+<line x1="170.0" y1="427.2" x2="840.0" y2="427.2" stroke="#94a3b8" stroke-width="1.6"/>
+<path d="M170.0,427.2 L170.0,466.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="178.0" y="449.2" font-size="11.5" fill="#64748b" text-anchor="start">case 1</text>
+<path d="M505.0,427.2 L505.0,466.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="513.0" y="449.2" font-size="11.5" fill="#64748b" text-anchor="start">case 2</text>
+<path d="M840.0,427.2 L840.0,466.0" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="848.0" y="449.2" font-size="11.5" fill="#64748b" text-anchor="start">case 2</text>
+<text x="508.0" y="392.5" font-size="11.5" fill="#64748b" text-anchor="start">没找到 PV（volume == nil）</text>
+<rect x="20.0" y="652.5" width="300.0" height="86.2" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="34.0" y="678.5" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">kube-scheduler（04 篇）</text>
+<text x="34.0" y="698.5" font-size="12.5" fill="#64748b" text-anchor="start">PreBind 写 selected-node</text>
+<text x="34.0" y="716.6" font-size="12.5" fill="#64748b" text-anchor="start">PVC Update 事件让它进入 case 2</text>
+<rect x="355.0" y="652.5" width="635.0" height="86.2" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="369.0" y="678.5" font-size="14" fill="#7c3aed" text-anchor="start" font-weight="700">external-provisioner（05 篇）</text>
+<text x="369.0" y="698.5" font-size="12.5" fill="#64748b" text-anchor="start">shouldProvision 只认 storage-provisioner 注解</text>
+<text x="369.0" y="716.6" font-size="12.5" fill="#64748b" text-anchor="start">WaitForFirstConsumer 的 PVC 还必须带非空 selected-node</text>
+<path d="M170.0,592.5 L170.0,648.5" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="178.0" y="624.5" font-size="11.5" fill="#64748b" text-anchor="start">等 Pod pg-0 被调度</text>
+<path d="M505.0,592.5 L505.0,648.5" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="513.0" y="624.5" font-size="11.5" fill="#64748b" text-anchor="start">watch 注解</text>
+<path d="M840.0,592.5 L840.0,648.5" stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<text x="848.0" y="624.5" font-size="11.5" fill="#64748b" text-anchor="start">watch 注解</text>
+</svg>
