@@ -59,7 +59,7 @@ spec:
 3. 驱动返回的 `volume_id`、`capacity_bytes`、`accessible_topology` 变成 PV 的哪些字段；
 4. 驱动返回不同 gRPC 错误码时，provisioner 分别怎么处理。
 
-PV 出现之后的绑定、VolumeAttachment 与节点上的挂载分别属于 [csi 06](/posts/csi-06-binding-and-attach/)、[csi 07](/posts/csi-07-kubelet-volume-manager/) 和 [csi 08](/posts/csi-08-stage-and-publish/)。
+PV 出现之后的绑定与 VolumeAttachment 属于 [csi 06](/posts/csi-06-binding-and-attach/)，节点上的两级挂载属于 [csi 07](/posts/csi-07-kubelet-volume-manager/) 与 [csi 08](/posts/csi-08-stage-and-publish/)。
 
 ## 一、一个 sidecar 的五步
 
@@ -104,7 +104,7 @@ PV 出现之后的绑定、VolumeAttachment 与节点上的挂载分别属于 [c
 1. 第 7 行 `--feature-gates=Topology=true` 打开 `Topology` gate（`pkg/features/features.go` 里默认值已是 `true`、阶段 `GA`），与驱动是否声明 `VOLUME_ACCESSIBILITY_CONSTRAINTS` 一起决定要不要拼拓扑。
 2. 第 8–9 行 `--enable-capacity` 与 `--capacity-ownerref-level=0` 让它调 `GetCapacity` 并生成 `CSIStorageCapacity`，owner 是 Pod 自己。这是 [csi 04](/posts/csi-04-scheduler/) 3.3 节那些 `csisc-` 对象的来源。
 3. 第 10 行 `--node-deployment=true` 让每个节点上的实例只处理 `selected-node` 等于自己节点的 PVC，`NODE_NAME` 环境变量是它的依据。
-4. 第 11–12 行 `--strict-topology=true` 与 `--immediate-topology=false` 改变拓扑的两种模式，见 2.3 节。
+4. 第 11–12 行 `--strict-topology=true` 与 `--immediate-topology=false` 改变拓扑的两种模式，见 3.1 节。
 5. 第 13 行 `--worker-threads=5` 决定并发处理的 PVC 数。
 
 `deploy/kubernetes-latest` 的集中部署除 `-v=5` 与 `--csi-address` 外只带第 7 行这一个功能参数，没有 `--enable-capacity`，也没有 `--node-deployment`。`nfs` 的控制器 Deployment 用的是另一组：`--extra-create-metadata=true`、`--timeout=1200s`、`--retry-interval-max=30m`、`--leader-election`，不开拓扑。
@@ -115,7 +115,7 @@ PV 出现之后的绑定、VolumeAttachment 与节点上的挂载分别属于 [c
 
 {{< figure src="/images/posts/csi/05-provisioner-flow.svg" link="/images/posts/csi/05-provisioner-flow.svg" caption="external-provisioner 的五步：左侧是内部调用顺序，右侧是每一步对应的请求与对象，虚线是只读的对象或下游接手（点击查看大图）" >}}
 
-图里最值得注意的是第三行：**sidecar 只把 `selected-node` 变成 `accessibility_requirements`，具体建在哪个目录、用什么 ID，全由驱动决定。** provisioner 拿到 `volume_id` 后原样写进 PV 的 `volumeHandle`，不再解释它的含义。
+图里最值得注意的是第三行：**sidecar 只把 `selected-node` 变成 `accessibility_requirements`，具体建在哪个目录、用什么 ID，全由驱动决定。** 这个字段里有两组 topology term，一个 term 就是一组 label（本例是 `topology.hostpath.csi/node: node-1`）：`requisite` 是硬约束，驱动只能在其中某个 term 描述的位置建卷，做不到就得返回 `ResourceExhausted`；`preferred` 只表达倾向，驱动可以忽略。provisioner 拿到 `volume_id` 后原样写进 PV 的 `volumeHandle`，不再解释它的含义。
 
 五步之间没有跨组件调用，全部在 sidecar 进程内完成；唯一的跨进程通信是第三步的 gRPC。下面按顺序从第一步开始。
 
@@ -123,7 +123,7 @@ PV 出现之后的绑定、VolumeAttachment 与节点上的挂载分别属于 [c
 
 ### 2.1 两个注解与一个 StorageClass
 
-领导选举之后，`ProvisionController` 从 workqueue 里取 PVC，先过一道 `shouldProvision`。它决定这个 PVC 要不要处理，也决定 `data-pg-0` 为什么在调度器写注解之前一直没人管。
+sidecar 启动后先做一次领导选举：多个副本用同一个 Lease 抢锁，只有 leader 进入主循环，其余待命。leader 选定之后，`ProvisionController` 才从 workqueue 里取 PVC，先过一道 `shouldProvision`。它决定这个 PVC 要不要处理，也决定 `data-pg-0` 为什么在调度器写注解之前一直没人管。
 
 ```go {linenos=inline}
 // vendor/sigs.k8s.io/sig-storage-lib-external-provisioner/v13/controller/controller.go
@@ -656,7 +656,7 @@ volume_id = <server>#<share>#<subDir>#<uuid>#<onDelete>
 
 1. `server` 与 `share` 来自 StorageClass 的 `parameters`，`nfs-csi` 是 `nfs-server.default.svc.cluster.local` 与 `/`。
 2. `subDir` 缺省是卷名；带 `subDir` 参数时会把其中的 `${pvc.metadata.name}` 之类占位符替换掉，并把 `uuid` 设为卷名以保证唯一。
-3. 只有 `onDelete` 为 `retain` 或 `archive` 时才追加第五段，默认策略下 ID 是四段。
+3. 只有 `onDelete` 为 `retain` 或 `archive` 时才给第五段赋值；默认的 `delete` 留空，但空段仍然占位，所以 ID 末尾会多一个 `#`。
 
 创建动作本身在 `CreateVolume` 里：挂上 `server:share`，`os.MkdirAll` 子目录，`copyVolume` 处理快照或克隆来源，最后返回。返回值里 `CapacityBytes: 0`，注释写明 `by setting it to zero, Provisioner will use PVC requested size as PV size`。sidecar 侧对应第 4.4 节的第一条分支。
 

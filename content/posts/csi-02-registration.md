@@ -44,7 +44,7 @@ $ kubectl get node node-1 -o jsonpath='{.metadata.annotations.csi\.volume\.kuber
 
 ## 一、registrar 启动后做什么
 
-上一节的第二个 YAML 里有三个值：`nodeID`、`topologyKeys`、节点 label。它们的来源都是驱动对 `NodeGetInfo` 的回答，而问出这个回答的是 kubelet，不是 registrar。本节先看 registrar 自己做了什么。
+上一节最后那段输出里有三个值：`nodeID`、`topologyKeys`、节点 label。它们的来源都是驱动对 `NodeGetInfo` 的回答，而问出这个回答的是 kubelet，不是 registrar。本节先看 registrar 自己做了什么。
 
 ### 1.1 从 GetPluginInfo 到监听 socket
 
@@ -137,7 +137,7 @@ func buildSocketPath(csiDriverName string) string {
 2. 第 8 行算出登记 socket 路径，`--plugin-registration-path` 默认 `/registration`，容器里这个路径挂载到宿主机的 `/var/lib/kubelet/plugins_registry`，所以最终是 `/var/lib/kubelet/plugins_registry/hostpath.csi.k8s.io-reg.sock`。
 3. 第 24 行把 Registration service 注册到 gRPC server 上。kubelet 通过这个 socket 调 `GetInfo`，拿到的是第 7 行构造时的 `kubeletRegistrationPath`，而非登记 socket 本身。
 
-**文件名里的驱动名是 kubelet 找到它的唯一线索**，所以 `GetDriverName` 失败必须让容器退出。
+**文件名由驱动名拼成，拿不到名字就建不出登记 socket；而 kubelet 认这个驱动，靠的是 socket 上 `GetInfo` 返回的 `Name`，两处都得是这个值**，所以 `GetDriverName` 失败必须让容器退出。
 
 ### 1.2 GetInfo 与 NotifyRegistrationStatus
 
@@ -256,7 +256,7 @@ func (dsw *desiredStateOfWorld) AddOrUpdatePlugin(ctx context.Context, socketPat
 }
 ```
 
-关键在第 19–23 行：每次收到事件都覆盖写一条新记录，**UUID 每次都换**。注释说明了原因：reconciler 靠 UUID 判断「ASW 里注册的那个」和「DSW 里现在的这个」是不是同一份。
+关键在第 19–23 行：每次收到事件都覆盖写一条新记录，**UUID 每次都换**。注释说明了原因：reconciler 靠 UUID 判断 `actualStateOfWorld`（下文 ASW，记录已经注册成功的驱动）里那条，和 `desiredStateOfWorld`（下文 DSW，记录该注册的驱动）里这条是不是同一份。
 
 同一条 socket 路径被重复上报是常态：registrar 重启会重新 `listen`，kubelet 重启会重新遍历目录，两者都会让 DSW 收到同一路径的新事件。UUID 变化会让 reconciler 先注销再注册（2.2 节），所以重复上报的代价是多一次注册，不是多条 CSINode 记录。
 
@@ -418,7 +418,7 @@ func (h *RegistrationHandler) ValidatePlugin(ctx context.Context, pluginName str
 校验逻辑都在 `validateVersions` 里，规则有四条：
 
 1. 版本列表为空直接失败，错误文本是 `Plugin returned an empty list for supported versions`。
-2. 用 `utilversion.HighestSupportedVersion` 取最高版本。0.x 从 1.17 起不再支持，2.x 及以上被忽略。
+2. 用 `utilversion.HighestSupportedVersion` 取最高版本。0.x 的 pluginregistration 版本从 Kubernetes 1.17 起不再支持，2.x 及以上被忽略。
 3. 同名驱动已注册时，新驱动的版本必须严格更高，否则报 `Another driver with the same name is already registered with a higher supported version`。
 4. 通过后返回最高版本，`RegisterPlugin` 会把它记在 `Driver` 结构里。
 
@@ -503,7 +503,7 @@ func (h *RegistrationHandler) installDriver(ctx context.Context, csi *csiDriverC
 3. 第 25 行 `newCsiDriverClientForEndpoint` 用 `endpoint` 建连。注意这里用的是 registrar 报告的宿主机路径，不是登记 socket。
 4. 第 28 行先确定走哪条 flow，再写 `csiDrivers`。顺序的理由在注释里：后续的 node info 更新要看到正确的 flow。
 5. 第 36–41 行把驱动记进全局 map。从这一刻起，kubelet 的 mounter、attacher、metrics 都能按名字找到这个驱动的 socket。
-6. 第 43 行才调 `installDriver`，它在第 59 行调用 `NodeGetInfo`。失败时第 44–47 行的分支会调 `unregisterDriver`，把第 41 行写进去的记录删掉。
+6. 第 43 行才调 `installDriver`，它在第 59 行调用 `NodeGetInfo`。失败时第 44–47 行省略的错误分支会调 `unregisterDriver`，把第 41 行写进去的记录删掉。
 7. 第 49–51 行通知 `csiNodeUpdater`。它在插件初始化时创建（gate `MutableCSINodeAllocatableCount`，1.36 起 GA 并锁定），`syncDriverUpdater` 只为「不是 `nodeInfoFromController` flow、且 CSIDriver 写了 `nodeAllocatableUpdatePeriodSeconds`」的驱动启动周期刷新 `allocatable.count` 的协程。
 
 `NodeGetInfo` 的返回值被直接送进 `nim.InstallCSIDriver`（第 64 行），`nim` 是 nodeinfomanager，下一节的主角。
@@ -669,7 +669,7 @@ nfs 不声明 `VOLUME_ACCESSIBILITY_CONSTRAINTS`，external-provisioner 的 `sup
 
 | 重启对象 | DSW 变化 | ASW 变化 | kubelet 的动作 | 对已挂载卷的影响 |
 | --- | --- | --- | --- | --- |
-| 驱动容器 | 无 | 无 | 不重新注册 | 已挂载的卷仍然可用，新的 RPC 立即失败 |
+| 驱动容器 | 无 | 无 | 不重新注册 | 已挂载的卷仍然可用；新的 RPC 仍按旧路径发起，多数情况能重新连上，连不上就失败一次 |
 | registrar | 同一路径新 UUID | 旧 UUID 被移除 | 先注销再注册 | 已挂载的卷不受影响 |
 | kubelet | DSW 清空后重新遍历目录 | ASW 清空 | 全部重新注册 | 启动后 `reconstruct` 现有卷，期间 Pod 短暂 `ContainerCreating` |
 
@@ -757,7 +757,7 @@ func (h *healthProbe) checkProbe(w http.ResponseWriter, req *http.Request) {
 2. 第 17–23 行：连上了但 `Probe` 报错，返回 500 加 gRPC 错误。
 3. 第 25–30 行：`Probe` 成功但 `ready` 为 `false`，返回 500 加 `driver responded but is not ready`。
 
-两个探针的职责不同：registrar 的 `/healthz` 检查登记 socket 能否应答 `GetInfo`，livenessprobe 的 `/healthz` 检查驱动能否应答 `Probe`。port 约定上有一个容易看错的地方：
+两个探针的职责不同：registrar 自己也起了一个 HTTP 服务（1.1 节代码第 26 行的 `httpServer`），它的 `/healthz` 检查登记 socket 能否应答 `GetInfo`；livenessprobe 的 `/healthz` 检查驱动能否应答 `Probe`。port 约定上有一个容易看错的地方：
 
 1. hostpath 的 registrar 用 `--http-endpoint=:9809`，livenessprobe 用 `--health-port=9898`，监听 `0.0.0.0:9898`。
 2. 同一份清单里，驱动容器也声明了 `containerPort: 9898`、名字是 `healthz`，并把这个端口的 `/healthz` 当作自己的 livenessProbe。

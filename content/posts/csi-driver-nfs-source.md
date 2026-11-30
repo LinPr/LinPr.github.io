@@ -17,7 +17,7 @@ description: "csi-driver-nfs 没有状态文件，卷的一切都编码在一个
 
 ## 一、卷 ID 是整套设计的地基
 
-### 1.1 一个结构体装满五个字段
+### 1.1 一个七字段的结构体，五个字段进卷 ID
 
 上面说 nfs 没有状态文件，那它内部用什么表示一块卷？答案是一个七字段的结构体 `nfsVolume`，它的每个值都可以从 `VolumeId` 或 StorageClass 参数重新算出来：
 
@@ -205,7 +205,7 @@ func getNfsVolFromID(id string) (*nfsVolume, error) {
 
 ### 2.1 main.go：十三个 flag 定下行为
 
-上一节的 `nfsVolume` 由 `DriverOptions` 填出来，而 `DriverOptions` 的每个字段都来自一个命令行 flag。入口文件的全部内容就是声明它们并原样传递：
+上一节的 `nfsVolume` 由 `newNFSVolume` 填出来：`server`、`share`、`subdir` 来自 StorageClass 参数，`onDelete` 的兜底值来自 `DriverOptions`；而 `DriverOptions` 的每个字段都来自一个命令行 flag。入口文件的全部内容就是声明它们并原样传递：
 
 ```go {linenos=inline}
 // cmd/nfsplugin/main.go
@@ -323,7 +323,7 @@ type Driver struct {
 2. 第 8–16 行按非 nil 注册三个 service，nfs 三个都实现了：`IdentityServer`、`ControllerServer`、`NodeServer`；
 3. 三个 service 共用一个 socket，意味着**同一个二进制既是 controller 也是 node**。
 
-角色差别不在代码里，在部署里：Deployment 起的那份，socket 由 external-provisioner、external-attacher、external-resizer、external-snapshotter 连；DaemonSet 起的那份，socket 经 node-driver-registrar 暴露给 kubelet。两类负载的清单在 [01](/posts/csi-01-spec-and-shape/) 里对比过。
+角色差别不在代码里，在部署里：Deployment 起的那份，socket 由 external-provisioner、external-resizer、external-snapshotter 连——nfs 不声明 attach，清单里没有 csi-attacher；DaemonSet 起的那份，socket 经 node-driver-registrar 暴露给 kubelet。两类负载的清单在 [01](/posts/csi-01-spec-and-shape/) 里对比过。
 
 入口看完了，下面进入第一个 RPC。
 
@@ -473,7 +473,7 @@ func newNFSVolume(name string, size int64, params map[string]string, defaultOnDe
 
 `uuid` 存在的唯一目的是让内部挂载点不撞车。没给 `subdir` 时 `volId` 与 `subDir` 相同，`getInternalMountPath` 与 `getInternalVolumePath` 会拼出 `workingMountDir/subDir/subDir` 这种「同名套一层」的路径；给了 `subdir` 后，挂载点改用 `uuid`，数据目录保持 `subDir`，两个并发创建的卷即使落在同一个共享上也不会互相覆盖——`getInternalVolumePath` 的注释写的就是这个理由。
 
-第 41–44 行还有一个容易忽略的后果：**只有 `retain` 与 `archive` 会被写进卷 ID**，`delete` 和空值不写。因此 `DeleteVolume` 读到空值时必须再解释一次，把 `--default-ondelete-policy` 读出来；改了那个 flag，已经存在、ID 里没有策略的卷会按新值删除。
+另外，`getVolumeIDFromNfsVol` 只把 `retain` 与 `archive` 写进卷 ID 的第 5 段（1.2 节代码第 9–11 行），`delete` 和空值留空。因此 `DeleteVolume` 读到空值时必须再解释一次，把 `--default-ondelete-policy` 读出来；改了那个 flag，已经存在、ID 里没有策略的卷会按新值删除。
 
 ### 3.3 internalMount：控制面借自己的 NodeServer 挂载
 
@@ -574,7 +574,7 @@ func (cs *ControllerServer) internalMount(ctx context.Context, vol *nfsVolume, v
 
 ### 4.1 参数从三个地方来
 
-`CreateVolume` 结束时，PV 的 `volumeAttributes` 里已经有 `server`、`share` 和展开后的 `subdir`。kubelet 调 `NodePublishVolume` 时还会额外带上两组东西：PV 的 `spec.mountOptions`（由 `csi_mounter.go` 放进 `VolumeCapability.MountFlags`）和请求里的 `readonly`。三路来源汇总如下：
+`CreateVolume` 结束时，PV 的 `volumeAttributes` 里已经有 `server`、`share` 和展开后的 `subdir`。kubelet 调 `NodePublishVolume` 时，除了 PV 的 `volumeAttributes`，还会额外带上两组东西：PV 的 `spec.mountOptions`（由 `csi_mounter.go` 放进 `VolumeCapability.MountFlags`）和请求里的 `readonly`。三路来源汇总如下：
 
 | 挂载参数 | 来源 |
 | --- | --- |
@@ -810,9 +810,7 @@ func runNFSMountCommandContext(ctx context.Context, source, targetPath string, m
 
 这段代码有三条分支：
 
-1. 第 10–16 行打包。`useTarCommandForSnapshot(limits)` 为真时调外部 `tar`，参数是 `-C srcPath -czvf dstPath .`；否则调 `TarPack`；
-2. 第 29–34 行再查一次归档大小，超限就删文件并返回 `Internal`。注释说明这是纵深防御：`TarPack` 会在返回前自己检查并清理，外部 tar 那条路径则被大小限制禁用；
-3. 第 38–43 行用 `os.Stat` 取归档文件大小作为 `size_bytes`。
+第 10–24 行按 `useTarCommandForSnapshot(limits)` 二选一：为真时调外部 `tar`，参数是 `-C srcPath -czvf dstPath .`，否则调 `TarPack`。第 29–34 行用 `checkArchiveSize` 再查一次归档大小，超限就删文件并返回 `Internal`——注释说明这是纵深防御，`TarPack` 会在返回前自己检查并清理，外部 tar 那条路径则被大小限制禁用。`size_bytes` 在这之后用 `os.Stat(dstPath)` 取，[csi 11](/posts/csi-11-snapshot-and-clone/) 的 4.2 节贴过那几行。
 
 `useTarCommandForSnapshot` 的判断只有两步：flag 没开就返回 false；开了但任何大小限制非 0 也返回 false。**大小限制与外部 tar 互斥**，因为限制只有 Go 实现会执行。
 
@@ -959,7 +957,7 @@ func (cs *ControllerServer) ControllerExpandVolume(_ context.Context, req *csi.C
 | 部署 | 一个 StatefulSet，带 hostPath 数据目录 | Deployment 与 DaemonSet 各一份 |
 | 统计 | 本地文件系统 | `StatFS` 后缓存 10 分钟 |
 
-每一行都能追溯到同一件事：**hostpath 的卷是「一份目录 + 一条记录」，nfs 的卷只是「共享上的一个目录名」**。记录带来短 ID 与本地快照，目录名带来任意节点可挂与零状态。
+每一行都能追溯到同一件事：hostpath 的卷是「一份目录 + 一条记录」，nfs 的卷只是「共享上的一个目录名」。记录带来短 ID 与本地快照，目录名带来任意节点可挂与零状态。
 
 无状态的代价在运维里很具体：
 

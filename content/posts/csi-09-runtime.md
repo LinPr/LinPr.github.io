@@ -269,7 +269,7 @@ nfs 的实现多了一层缓存，其余结构相同：进入函数后先按 `Vo
 
 ### 2.1 探测由 volumehealth manager 驱动，受 alpha gate 控制
 
-容量统计是默认开着的，卷健康不是。kubelet 只在 `CSIVolumeHealth` gate 打开时才构造这个管理器，而这个 gate 的版本化定义只有一行：
+容量统计是默认开着的，卷健康不是。kubelet 只在 `CSIVolumeHealth` gate 打开时才构造这个管理器。
 
 这个 gate 在 `pkg/features/kube_features.go` 里只有一条版本化定义：`{Version: version.MustParse("1.21"), Default: false, PreRelease: featuregate.Alpha}`。从 1.21 引入至今一直是 alpha、默认关闭，没有 beta 记录，注释写的用途是「让 kubelet 检测 CSI 卷状态并把异常卷的事件发给使用它的 Pod」。要看到本节的效果，kubelet 必须以 `--feature-gates=CSIVolumeHealth=true` 启动。
 
@@ -635,7 +635,7 @@ Pod 默认对这两个污点有 300 秒容忍（`DefaultTolerationSeconds` 准�
 
 ### 4.2 AD 控制器为什么等六分钟
 
-attach/detach 控制器的 reconciler 每次循环先处理 detach。对每个仍在 actualStateOfWorld 里的「卷 + 节点」组合，它做四步判断：
+attach/detach 控制器自己也维护一份 `actualStateOfWorld`，记录「哪块卷附着到了哪个节点」，与 `07` 篇 kubelet 里那份同名但无关。reconciler 每次循环先处理 detach。对每个仍在其中的「卷 + 节点」组合，它做四步判断：
 
 ```go {linenos=inline}
 // pkg/controller/volume/attachdetach/reconciler/reconciler.go
@@ -759,7 +759,7 @@ func (p *csiPlugin) RequiresRemount(spec *volume.Spec) bool {
 | 5 | operation executor | `MountVolume(..., isRemount=true)` | `mounterArgs.IsRemount=true` |
 | 6 | csi_mounter | `SetUpAt` 调 `NodePublishVolume` | 挂载点内容被刷新 |
 
-第 1 步的周期值得单独说明：pod worker 在每次同步结束时按 `resyncInterval` 重新入队，这个值取自 kubelet 的 `--sync-frequency`，默认 1 分钟，并带 0.5 的抖动。`requiresRepublish` 的驱动因此平均每分钟收到一次 `NodePublishVolume`，而不是更密的节奏；需要更密的刷新就得同时调小 `--sync-frequency`，代价是所有 Pod 的同步都变密。
+第 1 步的周期值得单独说明：`pod worker` 是 kubelet 为每个 Pod 单独起的同步协程，循环执行 `SyncPod`；它在每次同步结束时按 `resyncInterval` 重新入队，这个值取自 kubelet 的 `--sync-frequency`，默认 1 分钟，并带 0.5 的抖动。`requiresRepublish` 的驱动因此平均每分钟收到一次 `NodePublishVolume`，而不是更密的节奏；需要更密的刷新就得同时调小 `--sync-frequency`，代价是所有 Pod 的同步都变密。
 
 `csi_mounter.SetUpAt` 在 remount 时有一处专门的保护：`NodePublishVolume` 返回错误时不删除挂载目录。
 

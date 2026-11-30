@@ -67,7 +67,7 @@ csi-sanity 的入口在 csi-test 仓库的 `cmd/csi-sanity`，`Makefile` 里的�
 | `--csi.testvolumeparameters` | 空 | StorageClass 里那组 `parameters`，用 YAML 文件给 |
 | `--csi.testvolumeaccesstype` | `mount` | 只接受 `mount` 或 `block`，其他值直接退出 |
 
-扩容相关的用例由两个参数驱动：`--csi.testvolumesize` 给初始容量，`--csi.testvolumeexpandsize` 给目标容量，`ExpandVolume` 组先用前者建卷、再用后者调 `ControllerExpandVolume`，并校验返回的 `capacity_bytes` 不小于目标值。两个参数都给默认值时，测试会建一块 10GiB 的卷再扩到默认目标，驱动必须真的支持扩容，否则这一组会失败而不是跳过。
+扩容相关的用例由两个参数驱动：`--csi.testvolumesize` 给初始容量，`--csi.testvolumeexpandsize` 给目标容量；后者不设时取前者加 1GiB（`pkg/sanity/controller.go` 的 `TestVolumeExpandSize`），所以两个都用默认值时是建一块 10GiB 的卷再扩到 11GiB。`ExpandVolume` 组先用前者建卷、再用后者调 `ControllerExpandVolume`，并校验返回的 `capacity_bytes` 等于目标值。驱动必须真的支持扩容，否则这一组会失败而不是跳过。
 
 没有参数控制的只有一项：幂等用例重复的次数 `IdempotentCount`，默认 10，只能通过代码里的 `TestConfig` 改。
 
@@ -136,7 +136,7 @@ target 与 staging 路径有一处容易踩的坑：这两个路径必须存在�
 
 五步的顺序和集群里完全一致：
 
-1. `NodeGetInfo` 拿到 `nodeID` 与 `AccessibleTopology`，用它构造 `AccessibilityRequirements`（第 4–5 行）；
+1. `NodeGetInfo` 先拿到 `nodeID` 与 `AccessibleTopology`，拼成 `accReqs`（这两步在代码块之前，`runControllerTest` 的开头），第 4–5 行只是把 `accReqs` 赋给 `CreateVolumeRequest`；
 2. `CreateVolume`，名字是 `sanity-node-full-<count>`（第 6 行）；
 3. 驱动声明了 `PUBLISH_UNPUBLISH_VOLUME` 才调 `ControllerPublishVolume`（第 9–20 行）；
 4. 驱动声明了 `STAGE_UNSTAGE_VOLUME` 才调 `NodeStageVolume`，重复 `count` 次（第 22–27 行）；
@@ -252,7 +252,7 @@ nfs 返回的 `CapacityBytes` 是 0，注释写的是「让 provisioner 用 PVC 
 
 驱动的返回值不只是给人看的，它会被 sidecar 翻译成重试策略。`csiProvisioner.checkError` 把 gRPC 码分成三类：
 
-1. `ResourceExhausted`：允许重新调度时返回 `ProvisioningReschedule`，库会删掉 PVC 的 `volume.kubernetes.io/selected-node`，让调度器换节点；
+1. `ResourceExhausted`：驱动声明了 `VOLUME_ACCESSIBILITY_CONSTRAINTS` 且 PVC 已有 `volume.kubernetes.io/selected-node` 时（`mayReschedule`）返回 `ProvisioningReschedule`，库会删掉该注解，让调度器换节点；不满足时按终态处理。
 2. `Canceled`、`DeadlineExceeded`、`Unavailable`、`Aborted`：返回 `ProvisioningInBackground`，库假定上一次调用还在跑，继续等；
 3. 其他码：返回 `ProvisioningFinished`，等 PVC 下次变更再试。
 

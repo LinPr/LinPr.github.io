@@ -9,7 +9,7 @@ author: "LinPr"
 description: "CSI 规范只定义三个 gRPC service，不规定谁来调用它们；把 RPC 接到 Kubernetes 上的是 external-provisioner、attacher、resizer、snapshotter、node-driver-registrar 这些 sidecar。本篇列清每个 RPC 的调用方，说明 plugin、controller、node 三层 capability 分别被哪个组件读取、改变了什么行为，再用 CSIDriver 对象的字段解释 hostpath 与 nfs 的部署形态为什么不同。"
 ---
 
-> 先看全局：CSI 驱动的 RPC 由谁调用、跑在哪个进程里，下图把 sidecar 和两个 service 放在一起对照。本篇解释这张图为什么长成这样。
+> 先看全局：CSI 驱动的 RPC 由谁调用、跑在哪个进程里，下图把 sidecar 和三个 service 放在一起对照。本篇解释这张图为什么长成这样。
 
 {{< figure src="/images/posts/csi/01-rpc-callers.svg" link="/images/posts/csi/01-rpc-callers.svg" caption="CSI 三个 service 的 RPC 与调用方：行是调用方，列是 service（点击查看大图）" >}}
 
@@ -25,6 +25,8 @@ nfs.csi.k8s.io        false            false            false             <unset
 ```
 
 第一行的 `true` 不是谁写死的，而是 hostpath 的 CSIDriver 清单没有写 `attachRequired`，apiserver 按默认值补成 `true`。第二行的 `false` 是 nfs 清单里显式写的。这一行差异让 `pg-0` 在 hostpath 上多出两次 API 对象往返，在 nfs 上完全没有 attach 这一段。
+
+表头六列依次对应 CSIDriver 的 `attachRequired`、`podInfoOnMount`、`storageCapacity`、`tokenRequests`、`requiresRepublish` 与 `volumeLifecycleModes`，除第一列外都在 5.1 节逐个说明。
 
 本文基于 Kubernetes master 提交 `ce9710e5`（1.38 开发周期），sidecar 取 external-provisioner `7edeeae7`、external-attacher `fa0c6899`、external-resizer、external-snapshotter、node-driver-registrar `8288101a` 的 master，驱动取 csi-driver-host-path 与 csi-driver-nfs 的 master。
 
@@ -60,7 +62,7 @@ hostpath 的 controller 端和 node 端跑在同一个进程里，共用 `/csi/c
 
 | RPC | 调用方 | 触发条件 |
 | --- | --- | --- |
-| `GetPluginInfo` | 所有 sidecar、livenessprobe | 进程启动 |
+| `GetPluginInfo` | 所有 sidecar、livenessprobe（每份驱动清单里的健康检查容器） | 进程启动 |
 | `GetPluginCapabilities` | external-provisioner、external-attacher、external-resizer、external-snapshotter | 进程启动 |
 | `Probe` | livenessprobe | HTTP 探针每次请求 |
 | `CreateVolume` / `DeleteVolume` | external-provisioner | PVC 带自己的 provisioner 注解；PV 被删除 |
@@ -136,7 +138,7 @@ volumeBindingMode: WaitForFirstConsumer
 
 | 能力 | hostpath | nfs | 后果 |
 | --- | --- | --- | --- |
-| `ControllerPublishVolume` | 只在 `--enable-attach` 时声明 | 从不声明 | hostpath 默认走 trivialHandler，nfs 的 CSIDriver 干脆关掉 attach |
+| `ControllerPublishVolume` | 只在 `--enable-attach` 时声明 | 从不声明 | hostpath 默认走 trivialHandler——00 篇 4.2 节那个不调驱动、直接把 VolumeAttachment 标成 attached 的处理器；nfs 的 CSIDriver 干脆关掉 attach |
 | `NodeStageVolume` | 声明 `STAGE_UNSTAGE_VOLUME` | 不声明 | hostpath 两级挂载，nfs 一级挂载 |
 | `GetCapacity` | 声明并实现 | 不声明 | 只有 hostpath 有实现；示例清单既没写 `storageCapacity: true` 也没带 `--enable-capacity`，所以两者默认都不上报 |
 | `ControllerModifyVolume` | 只在 `--enable-controller-modify-volume` 时声明 | 不声明 | 两个驱动默认都不支持 VolumeAttributesClass |
@@ -159,7 +161,7 @@ volumeBindingMode: WaitForFirstConsumer
 
 三层是嵌套关系：Plugin 层回答「有没有 Controller 这一半」，Controller 和 Node 层回答「这一半里支持哪些方法」。所以任何 sidecar 启动时都先查 Plugin 层，只有报告了 Controller service 才继续查 Controller 层。
 
-三个 controller 端 sidecar 的启动检查都能在 `main.go` 里找到同构的写法，external-attacher 的最完整：
+external-provisioner、external-attacher、external-resizer 三个 controller 端 sidecar 的启动检查都能在 `main.go` 里找到同构的写法，external-attacher 的最完整：
 
 ```go {linenos=inline}
 // external-attacher/cmd/csi-attacher/main.go
@@ -295,7 +297,7 @@ sidecar 模式不是免费的。`pg-0` 的例子能看出三处代价：
 
 3.1 和 3.2 节讲的是静态结构。用一个具体时序看交接怎么进行，按顺序是 `data-pg-0` 建卷过程中各角色做的事：
 
-1. PVC 出现 `storage-provisioner` 注解，provisioner 的 watch 事件到达，`shouldProvision` 返回 `true`。
+1. PVC 出现 `storage-provisioner` 注解，provisioner 的 watch 事件到达，`shouldProvision` 返回 `true`（00 篇 4.1 节：注解值等于自己的驱动名，延迟绑定下还要求 `selected-node` 非空）。
 2. provisioner 读 CSINode 拿拓扑键、读 StorageClass 参数，拼出 `CreateVolumeRequest`。
 3. 请求发出，name 是 `pvc-7c1e2b3a-…`，`capacity_range` 取 5Gi。
 4. hostpath 在本地建目录，返回 `Volume{volume_id: <uuid>}`。
@@ -431,7 +433,7 @@ nfs 的 node 端有三处与 hostpath 不同的细节：
 
 ## 五、CSIDriver：写给 kubelet 和调度器的配置
 
-上一节的两个部署里都有一次 `kubectl apply -f *-driverinfo.yaml`。本节看这个对象到底承载了什么。
+hostpath 与 nfs 的部署目录里还各有一份 CSIDriver 清单（hostpath 是 `deploy/kubernetes-latest/hostpath/csi-hostpath-driverinfo.yaml`），要单独 apply。本节看这个对象到底承载了什么。
 
 ### 5.1 字段与默认值
 
@@ -453,7 +455,7 @@ spec:
 
 这份清单就是 hostpath 原样的 `csi-hostpath-driverinfo.yaml`，只删了 label。三行显式字段的含义：
 
-1. `volumeLifecycleModes` 列出驱动支持的卷类型。`Ephemeral` 是 inline 卷，kubelet 遇到 `csi:` 卷时读这个列表决定能不能挂。
+1. `volumeLifecycleModes` 列出驱动支持的卷类型。`Persistent` 指走 PVC/PV 的普通卷，`Ephemeral` 指 Pod 的 `volumes` 里直接声明的 `csi:` 内联卷——它没有 PVC，kubelet 在 Pod 生命周期内创建销毁；kubelet 遇到 `csi:` 卷时读这个列表决定能不能挂。
 2. `podInfoOnMount: true` 让 kubelet 在 `NodePublishVolume` 的 `volume_context` 里塞入 Pod 名、命名空间、UID 等字段。hostpath 用它区分 ephemeral 卷和普通卷。
 3. `fsGroupPolicy: File` 表示不区分文件系统类型、一律应用 Pod 的 fsGroup；`None` 是完全不应用。由谁执行还要看驱动有没有 `VOLUME_MOUNT_GROUP`（2.2 节）。
 
@@ -538,7 +540,7 @@ func SetDefaults_CSIDriver(obj *storagev1.CSIDriver) {
 
 1. CSI 规范只定义 Identity、Controller、Node 三组 gRPC service，不规定调用方与调用时机。
 2. 每个 RPC 的调用方是固定的几个程序：controller 端 sidecar、kubelet、livenessprobe。`ValidateVolumeCapabilities`、`ControllerGetVolume`、`GetSnapshot` 等在这个集合里没有调用方。
-3. 能力分 Plugin、Controller、Node 三层，前三层由 sidecar 在启动时查询一次，Node 层由 kubelet 在每次操作前查询、不缓存。
+3. 能力分 Plugin、Controller、Node 三层，前两层由 sidecar 在启动时查询一次，Node 层由 kubelet 在每次操作前查询、不缓存。
 4. 能力声明的意义是让调用方选择路径：attacher 据此选 trivialHandler，resizer 据此选 trivialResizer，kubelet 据此决定要不要 NodeStage。
 5. sidecar 模式把「懂 RPC 语义、有 watch 权限、能连上 socket」这三件事从 Kubernetes 核心挪到驱动旁边，代价是容器多、版本组合多、故障点分散。
 6. hostpath 与 nfs 的部署差异和 CSIDriver 差异都能回溯到能力声明：nfs 不声明 attach 与 stage，因此少了 attacher 和两级挂载。

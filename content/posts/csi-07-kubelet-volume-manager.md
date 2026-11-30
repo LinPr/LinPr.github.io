@@ -25,7 +25,7 @@ Events:
 
 这条 `FailedMount` 不是驱动返回的，而是 kubelet 自己读 VolumeAttachment 时产生的：`status.attached` 还没被 external-attacher 写上去，`WaitForAttach` 就先失败了。它说明 `pg-0` 已经落到 `node-1`、kubelet 已经开始挂载，只是附着的结果还没同步到它这一侧。本篇讲 kubelet 内部怎么把 `nodeName`、`volumesInUse`、`volumesAttached` 这些记录变成一次挂载，两级挂载本身的细节留给 [csi 08](/posts/csi-08-stage-and-publish/)。
 
-{{< figure src="/images/posts/csi/07-volume-manager.svg" link="/images/posts/csi/07-volume-manager.svg" caption="kubelet 的 VolumeManager：populator 填 desiredStateOfWorld，reconciler 比对 actualStateOfWorld 后派发 mount 操作，操作完成后回写 ASW（点击查看大图）" >}}
+{{< figure src="/images/posts/csi/07-volume-manager.svg" link="/images/posts/csi/07-volume-manager.svg" caption="kubelet 的 VolumeManager：populator 填 desiredStateOfWorld，reconciler 比对 actualStateOfWorld 后派发 mount 操作，操作完成后回写 actualStateOfWorld（点击查看大图）" >}}
 
 ## 一、SyncPod 里的两分零三秒
 
@@ -66,7 +66,7 @@ kubelet 对每个 Pod 有一个 `SyncPod` 循环。卷的处理被放在很靠�
 unmounted volumes=[data], unattached volumes=[], failed to process volumes=[]: timed out waiting for the condition
 ```
 
-三个括号分别对应「没挂上」「没附着」「没进 DSW」：
+先交代两个缩写：DSW（desiredStateOfWorld）记「应该挂上哪些卷」，ASW（actualStateOfWorld）记「已经挂上了哪些」，1.2 节会把两张表展开。三个括号分别对应这两张表里的三个集合：
 
 1. `unmounted volumes`：DSW 里有这条卷，但 ASW 里当前 Pod 不是 `VolumeMounted`；
 2. `unattached volumes`：`getUnattachedVolumes` 筛出的、`PluginIsAttachable` 为真但 ASW 里根本没有的卷；
@@ -153,7 +153,7 @@ DSWP 还负责「重新处理」。`WaitForAttachAndMount` 一开始就调用 `R
 
 ### 2.1 processPodVolumes 的两道前置检查
 
-真正加卷的是 `processPodVolumes` 里的 `addVolumeToDesiredState` 闭包：
+真正加卷的是 `processPodVolumes` 里的 `addVolumeToDesiredState` 闭包。它自己只做四件事，「这一卷能不能进 DSW」由它调用的两个函数决定：`createVolumeSpec` 检查 PVC 的状态，`getPVSpec` 检查 PV 是否仍指向这个 PVC。也就是标题说的两道前置检查：
 
 ```go {linenos=inline}
 // pkg/kubelet/volumemanager/populator/desired_state_of_world_populator.go
@@ -346,7 +346,7 @@ func (rc *reconciler) mountOrAttachVolumes(logger klog.Logger) {
 
 `PodExistsInVolume` 的返回值和错误决定走哪条路：
 
-1. 已有同卷操作在跑就跳过（第 5–7 行），这是第二道互斥，第一道在 operationexecutor 内部。三元的 key 里 pod 与 node 都传空串，所以只要这个卷上有任何操作在跑，不管是哪个 Pod 触发的，这一轮都跳过；
+1. 已有同卷操作在跑就跳过（第 5–7 行），这是第二道互斥，第一道在 operationexecutor 内部——它是 kubelet 里真正执行挂载、卸载 goroutine 的那一层，第五节展开；三元的 key 里 pod 与 node 都传空串，所以只要这个卷上有任何操作在跑，不管是哪个 Pod 触发的，这一轮都跳过；
 2. 卷根本不在 ASW 的 `attachedVolumes` 里，返回 `volumeNotAttachedError`，走 `waitForVolumeAttach`（第 16–17 行）；
 3. 在 ASW 里但当前 Pod 没挂上，或需要 remount，走 `mountAttachedVolumes`（第 18–20 行）；
 4. 已挂上但要扩容，走 `expandVolume`（第 21–23 行）；
@@ -392,9 +392,7 @@ func (rc *reconciler) waitForVolumeAttach(logger klog.Logger, volumeToMount cach
 
 第 5–8 行是最容易被忽略的等待：**可附着的卷如果在 DSW 里还是 `reportedInUse: false`，这次连验证都不做，直接返回。** 它要等 kubelet 的节点状态上报把卷名写进 `node.status.volumesInUse`。
 
-第 23 行之后还有一个 `else` 分支，是 kubelet 自己负责附着的旧模式（`--enable-controller-attach-detach=false`）。这时它会调用 `operationExecutor.AttachVolume`，最终进到 `csi_attacher.Attach`，而那个函数第一行就检查 host 类型：
-
-`Attach` 的头六行先做类型断言：host 是 `volume.KubeletVolumeHost` 就直接返回 `attaching volumes from the kubelet is not supported`。
+第 23 行之后还有一个 `else` 分支，是 kubelet 自己负责附着的旧模式（`--enable-controller-attach-detach=false`）：它调用 `operationExecutor.AttachVolume`，最终落到 `pkg/volume/csi/csi_attacher.go` 的 `Attach`，而那个函数开头就把 host 断言成 `volume.KubeletVolumeHost`，是的话直接返回 `attaching volumes from the kubelet is not supported`。
 
 **CSI 卷不走 kubelet 附着这条路。** 把 `--enable-controller-attach-detach` 关掉之后，CSI 卷会一直停在 `attaching volumes from the kubelet is not supported` 上，表现是 `ContainerCreating` 加上一条以 `AttachVolume.Attach failed` 开头的 `FailedAttachVolume` 事件——而这条事件是 kubelet 发的，不是 AD 控制器发的。
 
@@ -467,7 +465,7 @@ func (vm *volumeManager) GetVolumesInUse() []v1.UniqueVolumeName {
 
 ### 4.2 VerifyControllerAttachedVolume
 
-`reportedInUse` 变 true 之后，reconciler 才会真正调用 `VerifyControllerAttachedVolume`。这个函数的生成器做了三处判断：
+`reportedInUse` 变 true 之后，reconciler 才会真正调用 `VerifyControllerAttachedVolume`。这个函数的生成器一共做了四处判断：
 
 ```go {linenos=inline}
 // pkg/volume/util/operationexecutor/operation_generator.go
@@ -761,7 +759,7 @@ hostpath 的第 2、3 步要绕一圈 `node.status.volumesInUse` 和 `volumesAtt
 
 ## 九、小结
 
-这一段的主线是三份状态之间的比对：
+这一段的主线是 DSW 与 ASW 两份状态之间的比对：
 
 1. DSWP 从 podManager 拿 Pod，经 `createVolumeSpec`（PVC 必须 `Bound`、PV 的 `claimRef.UID` 必须匹配）和 `AddPodToVolume` 填出 DSW；
 2. reconciler 每 100ms 比一次 DSW 与 ASW，卷不在 ASW 就 `VerifyControllerAttachedVolume` 等 `volumesAttached`，在 ASW 但没挂上就 `MountVolume`；

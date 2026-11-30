@@ -11,7 +11,7 @@ description: "存储故障的现象大多相似：PVC Pending、Pod ContainerCre
 
 [csi 12](/posts/csi-12-teardown/) 把正常路径走完了：挂载、detach、回收依次发生。本篇反过来，从现象出发，回答「这一步是谁没做完」。两者的分界很清楚：正常路径上每一步都有对象状态作为凭据，故障时凭据缺失，问题就是找出缺在哪一环。
 
-场景是这样坏掉的：`demo` 里的 `pg` 有两个副本，hostpath 驱动按仓库里的 `deploy/kubernetes-latest` 部署——一个 StatefulSet `csi-hostpathplugin`、一个 Pod、七个容器，落在 `node-1` 上。运维升级时把这个 Pod 删掉，它正在重建；`pg-1` 恰好也在这时被重建。调度器只能把它放回 `node-1`（PV 的 `nodeAffinity` 只允许这台机器），kubelet 开始挂载时，注册表里还没有这个驱动。
+场景是这样坏掉的：`demo` 里的 `pg` 有两个副本，hostpath 驱动按仓库里的 `deploy/kubernetes-latest` 部署——一个 StatefulSet `csi-hostpathplugin`、一个 Pod、七个容器（驱动、liveness-probe、node-driver-registrar，加上 attacher、provisioner、resizer、snapshotter 四个 sidecar；完整清单见[前传 4.3 节](/posts/csi-in-tree-to-csi/)），落在 `node-1` 上。运维升级时把这个 Pod 删掉，它正在重建；`pg-1` 恰好也在这时被重建。调度器只能把它放回 `node-1`（PV 的 `nodeAffinity` 只允许这台机器），kubelet 开始挂载时，注册表里还没有这个驱动。
 
 ```text {linenos=inline}
 $ kubectl -n demo get pod -o wide
@@ -53,7 +53,7 @@ Events:
 5. `node.status.volumesAttached` 与 `volumesInUse` 里有没有这块卷；
 6. 容器是否创建，卡在 `ContainerCreating` 说明 kubelet 的挂载没完成。
 
-这六个格子恰好对应六个组件。**每往前一格，负责的组件就换一个**，这也是为什么排障要先看对象再看日志：日志里的组件名字会直接告诉你该去哪。
+这六个格子分别由 PV 控制器、external-provisioner、调度器、attacher、AD 控制器和 kubelet 写入，同一个组件可能负责不止一格。**排障的依据是字段有没有值**。
 
 这套顺序之所以有效，是因为每个字段只有一个写入者：`spec.nodeName` 只由调度器写，`VolumeAttachment.status` 只由 attacher 写，`node.status.volumesInUse` 只由 kubelet 写。字段有值就说明对应的组件已经完成了它的那一步，字段缺值就是那个组件没做完。日志只是用来解释「为什么没做完」，不是用来猜「谁没做完」。
 
@@ -104,9 +104,9 @@ func (ctrl *PersistentVolumeController) emitEventForUnboundDelayBindingClaim(cla
 2. 有 Pod 引用但没拿到 `nodeName`，`reason` 变成 `WaitForPodScheduled`，消息是 `waiting for pod pg-1 to be scheduled`（第 9–19 行）；
 3. 有多个 Pod 引用，消息用逗号连起来（第 11–16 行）。
 
-**这三种情况的共同点是：PVC 本身没有坏，坏的是它前面的那一步。`WaitForFirstConsumer` 在等 Pod，`WaitForPodScheduled` 在等调度器，而调度器又在等别的条件，环环相扣。排查时不要盯着 PVC 看，顺着它等的东西往下找。
+这三种情况的共同点是：PVC 本身没有坏，坏的是它前面的那一步。`WaitForFirstConsumer` 在等 Pod，`WaitForPodScheduled` 在等调度器，而调度器又在等别的条件，环环相扣。排查时不要盯着 PVC 看，顺着它等的东西往下找。
 
-三种都是 Normal 事件，说明 PV 控制器认为「还没轮到它」**。真正的故障在这条事件之后：Pod 为什么一直不被调度。
+**三种都是 Normal 事件，说明 PV 控制器认为「还没轮到它」**。真正的故障在这条事件之后：Pod 为什么一直不被调度。
 
 ### 2.2 动态供给：等外部 provisioner
 
@@ -140,7 +140,7 @@ PVC 有了 StorageClass、PV 控制器又不该延迟绑定时，会调用 `prov
 
 **`checkError` 决定「这次失败算不算终态」，它只看 gRPC 状态码**：
 
-1. `ResourceExhausted` 且允许重新调度时返回 `ProvisioningReschedule`，库会删掉 PVC 上的 `selected-node` 注解，让调度器换节点重来；
+1. `ResourceExhausted` 且驱动声明了 `VOLUME_ACCESSIBILITY_CONSTRAINTS`、PVC 已有 `selected-node` 时（`mayReschedule`）返回 `ProvisioningReschedule`，库会删掉 PVC 上的 `selected-node` 注解，让调度器换节点重来；不满足时按终态处理。
 2. `Canceled`、`DeadlineExceeded`、`Unavailable`、`Aborted` 返回 `ProvisioningInBackground`，库假定「上一次 CreateVolume 可能还在跑」，继续等；
 3. 其余错误返回 `ProvisioningFinished`，等 PVC 下次变更再试。
 
@@ -443,7 +443,7 @@ resizer 侧最常见的失败是离线扩容限制，事件是 `VolumeResizeFail
 	}
 ```
 
-第 2 行的 `hasInUseErrors` 只有在驱动返回过 `codes.FailedPrecondition`（`inUseError` 的唯一判据）之后才会置位。**所以驱动返回的原话只出现一次，之后就变成 resizer 自己的解读**。修掉的办法只有一个：把用这个 PVC 的 Pod 删掉，扩容完成后再建回来。
+第 2 行的 `hasInUseErrors` 只有在驱动返回过 `codes.FailedPrecondition` 之后才会置位——`inUseError(err)` 就是只认这一个码的判断函数，`callResizeOnPlugin` 在它返回真时把 PVC 记进 `usedPVCs`。**所以驱动返回的原话只出现一次，之后就变成 resizer 自己的解读**。修掉的办法只有一个：把用这个 PVC 的 Pod 删掉，扩容完成后再建回来。
 
 节点侧扩容失败时，事件来自 kubelet 的 `operation_generator.go`：`NodeExpandVolume.NodeExpandVolume failed for volume "data" : <err>`，PVC 和 Pod 上各发一条，`Reason` 都是 `VolumeResizeFailed`。这一条常见于文件系统层面，比如 `resize2fs` 找不到设备，或者驱动忘了实现 `NodeExpandVolume` 而 `ControllerExpandVolume` 返回了 `node_expansion_required: true`。
 

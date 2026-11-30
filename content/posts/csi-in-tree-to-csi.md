@@ -366,7 +366,7 @@ sidecar 长什么样，看一份部署最直接：
 2. 必须有 watch 权限。sidecar 需要自己的 ServiceAccount 和 RBAC，才能读 PVC、写 PV、改 `VolumeAttachment`。
 3. 必须能自己发版。sidecar 与驱动一起升级，接口变更不用等 Kubernetes 发新版本。
 
-这也解释了一个看起来多余的事实：in-tree 的 provisioner 明明在 kube-controller-manager 里运行得好好的，CSI 之后却要为**每一个驱动**再部署一份。代价 01 篇 3.2 节算过——容器数随驱动数量线性增长，版本组合变多。这是把耦合从「编译期」换成「部署期」的必然结果：**Kubernetes 只保留 API 对象这个交接面，谁来执行交给驱动自己带。**
+这也解释了一个看起来多余的事实：in-tree 的 provisioner 明明在 kube-controller-manager 里运行得好好的，CSI 之后却要为每一个驱动再部署一份。代价 01 篇 3.2 节算过——容器数随驱动数量线性增长，版本组合变多。这是把耦合从「编译期」换成「部署期」的必然结果：**Kubernetes 只保留 API 对象这个交接面，谁来执行交给驱动自己带。**
 
 ### 4.4 为什么是 gRPC
 

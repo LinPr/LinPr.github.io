@@ -94,7 +94,7 @@ func (c *Capacity) Set(arg string) error {
 
 ### 1.3 七个开关各自改变什么
 
-开关数量比想象的多，但**每一个最终只落在两处：能力表的返回值，以及 RPC 开头的 if**。表 1 列出常被问到的那几个：
+开关数量比想象的多，但**每一个最终只影响三类地方：能力表的返回值、RPC 开头的判断，以及少数直接读 `Config` 的地方与监听地址的初始化**——`--max-volume-size`、`--capacity` 在 `createVolume` 里读，`--nodeid` 在 `NodeGetInfo` 里读，`--endpoint` 决定监听地址。表 1 列出常被问到的那几个：
 
 | 开关 | 默认 | 改变的行为 | 读它的位置 |
 | --- | --- | --- | --- |
@@ -329,7 +329,7 @@ type Volume struct {
 
 反过来，如果只删了 `state.json` 而没删卷目录，驱动就认不出那块卷：`DeleteVolume` 返回成功，数据留在 `/csi-data-dir/<volID>` 下变成孤儿。这是「状态放本地文件」的驱动共同的坑——状态目录与数据目录必须一起备份、一起迁移。
 
-状态是三个 service 共享的地面，接下来分别看站在上面的三个面。
+`state` 由 Controller、Node 与 GroupController 三个 service 读写；接下来的三节先看完全不碰它的 Identity，再看 Controller 和 Node。
 
 ## 四、Identity：两个常量方法，一张能力表
 

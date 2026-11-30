@@ -552,7 +552,7 @@ Pod 级信息也有两份去处：`volume_context` 和 `vol_data.json`。后者�
 
 ### 4.1 hostpath：bind mount 数据目录
 
-hostpath 的 `NodePublishVolume` 在 mount 访问模式下只做一件事：把卷的数据目录 bind 到 target：
+bind mount 是把一个已经存在的目录再挂到另一个路径上：两个路径指向同一份数据，不复制、不额外占空间，卸载其中一处也不影响另一处。hostpath 的 `NodePublishVolume` 在 mount 访问模式下只做这一件事：把卷的数据目录 bind 到 target：
 
 ```go {linenos=inline}
 // pkg/hostpath/nodeserver.go
@@ -620,13 +620,13 @@ hostpath 的 `NodePublishVolume` 在 mount 访问模式下只做一件事：把�
 
 容器里的 `/csi-data-dir` 是 hostPath 挂进来的 `/var/lib/csi-hostpath-data/`，所以这一步 bind 的源在宿主机上是 `/var/lib/csi-hostpath-data/2b8f6f4e-9d3c-11f0-9a1e-3a7c5d2e1b40`，正是开头 `findmnt` 里 `SOURCE` 方括号中的路径。
 
-`mounter.Mount` 的第三个参数是文件系统类型，这里传空串——bind mount 不需要类型。块设备卷走的是另一条分支：`req.GetVolumeCapability().GetBlock() != nil` 时，驱动用 `GetLoopDevice` 拿到 volume 文件对应的 loop 设备，再把 loop 设备 bind 到 target。本例的 `volumeMode` 是 `Filesystem`，所以只走 mount 分支。
+`mounter.Mount` 的第三个参数是文件系统类型，这里传空串——bind mount 不需要类型。块设备卷走的是另一条分支：`req.GetVolumeCapability().GetBlock() != nil` 时，驱动先用 `losetup` 把这个卷对应的镜像文件挂成一个 loop 设备（内核把普通文件当块设备用时得到的 `/dev/loopN`），再用 `GetLoopDevice` 取到它，把 loop 设备 bind 到 target。本例的 `volumeMode` 是 `Filesystem`，所以只走 mount 分支。
 
 驱动自己的状态在 `--statedir` 下的 `state.json` 里，`getVolumePath` 拼出来的 `/csi-data-dir/<volumeID>` 既是数据目录也是状态记录的一部分。`NodeStageVolume` 往 `vol.Staged` 里加路径、`NodePublishVolume` 往 `vol.Published` 里加路径，两者都通过 `hp.state.UpdateVolume` 落盘。**这份文件是驱动重启后恢复认知的唯一依据**：kubelet 重启会重建 DSW/ASW，驱动重启则靠它记住「哪些卷已经 stage 过、publish 到哪些 target」。
 
 **bind mount 发生在插件容器里，却对宿主机生效**，原因是部署清单给两个目录都加了 `mountPropagation: Bidirectional`：`/var/lib/kubelet/pods` 与 `/var/lib/kubelet/plugins`。宿主机是 shared、容器是 bidirectional 时，容器里做的挂载会传播回宿主机。
 
-传播方向是单向的：宿主机上做的挂载会传给容器，容器里做的挂载也会传回宿主机，但只在两个目录下面。`Bidirectional` 要求宿主机对应的挂载点本身是 shared——kubelet 启动时会把 `/var/lib/kubelet` 设成 shared（`--experimental-mounter-path` 之外还有 systemd 的 `KubeletMountPropagation` 逻辑），否则 CRI 会拒绝创建带 `Bidirectional` 的容器。这也是「驱动容器起不来、报 mount propagation 不是 shared」的常见原因。
+传播只发生在挂载了这两个目录的位置之间：宿主机上做的挂载会同步进容器，容器里做的挂载也会同步回宿主机，范围限于 `/var/lib/kubelet/pods` 与 `/var/lib/kubelet/plugins` 之下。`Bidirectional` 要求宿主机那边的挂载点本身是 shared——kubelet 启动时会把 `/var/lib/kubelet` 设成 shared（`--experimental-mounter-path` 之外还有 systemd 的 `KubeletMountPropagation` 逻辑），否则 CRI 会拒绝创建带 `Bidirectional` 的容器。这也是「驱动容器起不来、报 mount propagation 不是 shared」的常见原因。
 
 ### 4.2 nfs：没有 NodeStage，直接挂网络文件系统
 
@@ -824,7 +824,7 @@ spec:
 
 区分 stage 与 publish 失败只需要看错误前缀：`MountVolume.MountDevice failed` 来自 `MountDevice`，说明问题在 `NodeStageVolume`；`MountVolume.SetUp failed` 来自 `SetUp`，问题在 `NodePublishVolume`。两者都会包成同一种 `FailedMount` 事件，前缀是唯一线索。如果前缀是 `MountVolume.WaitForAttach failed`，说明还没进驱动，卡在 VA 上；如果前缀是 `MountVolume.NodeAffinity check failed`，说明 PV 的 `nodeAffinity` 与节点标签不匹配，整个 RPC 都没发出去。
 
-第三条在本例的开头出现过：如果 `NodeStageVolume` 因为某种原因失败，`MountDevice` 返回错误，kubelet 会按退避重试；而如果有人在 `NodeStage` 成功之前手工调了 `NodePublish`，驱动的这条检查会直接拒绝，因为 staging 集合是空的。
+第三条和第四条都出自 hostpath `NodePublishVolume` 对 `vol.Staged` 的两处判断：集合为空时拒绝（第三条）；集合里记着另一个 staging 路径时也拒绝（第四条）。第一条 `must be staged` 则来自 `NodeStageVolume` 成功之前就有人发起 publish 的场景，kubelet 正常流程走不到。
 
 ## 八、小结
 

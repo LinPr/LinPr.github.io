@@ -222,7 +222,7 @@ kubelet 那边的 `volumesInUse` 更新之后，AD 控制器的 reconciler 才�
 2. 节点 `NotReady`，`nodeIsHealthy` 返回 false；
 3. `disableForceDetachOnTimeout` 没有打开。
 
-`MountedByNode` 是 attacher 通过 `node.status.volumesInUse` 推算出来的，在 `attach_detach_controller.go` 的 `processVolumesInUse` 里调用 `SetVolumesMountedByNode`。所以正常删除时，是 kubelet 的 unmount 让 `MountedByNode` 变 false，控制面才跟着动。
+`MountedByNode` 是 AD 控制器根据 kubelet 上报的 `node.status.volumesInUse` 推算出来的，在 `attach_detach_controller.go` 的 `processVolumesInUse` 里调用 `SetVolumesMountedByNode`。所以正常删除时，是 kubelet 的 unmount 让 `MountedByNode` 变 false，控制面才跟着动。
 
 放行之后还要过一道 `verifySafeToDetach`（`pkg/volume/util/operationexecutor/operation_generator.go` 的 `verifyVolumeIsSafeToDetach`）：它重新读一次 Node 对象，如果 `node.Status.VolumesInUse` 里还有这个卷，就返回 `DetachVolume failed: volume is still in use by node, according to Node status`。
 
@@ -598,7 +598,7 @@ nfs 没有「卷」这个实体，只有共享目录下的一个子目录，所�
 
 `onDelete` 从哪来，有三层来源，优先级从高到低：
 
-1. Volume ID 的第 5 段。`getVolumeIDFromNfsVol` 只在策略是 `retain` 或 `archive` 时才把它拼进 ID，所以默认的 `delete` 不会出现在 ID 里；
+1. Volume ID 的第 5 段。`getVolumeIDFromNfsVol` 只在策略是 `retain` 或 `archive` 时给它赋值，默认的 `delete` 留空；空段仍然占位，所以 ID 末尾会多一个 `#`（[csi 16](/posts/csi-driver-nfs-source/) 1.2 节有完整例子）。
 2. StorageClass 参数 `ondelete`，合法值是 `""`、`delete`、`retain`、`archive`（`supportedOnDeleteValues`），其他值在 `CreateVolume` 阶段就被 `codes.InvalidArgument` 拒绝；
 3. sidecar 的 `--default-ondelete-policy`，默认空字符串，等价于 `delete`。
 

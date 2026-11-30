@@ -11,7 +11,7 @@ description: "把 data-pg-0 从 5Gi 扩到 10Gi，沿着 apiserver 准入、exte
 
 [上一篇](/posts/csi-09-runtime/)讲了卷在用的时候 kubelet 怎样定期统计容量、探测健康，以及节点故障时 AD 控制器怎样强制 detach。容量统计会告诉你 `data-pg-0` 快满了，这一篇接着讲满了之后的动作：在 Pod 不停的情况下把卷从 5Gi 扩到 10Gi。
 
-一次在线扩容要经过四方：apiserver 的准入插件决定这次修改能不能写进去，external-resizer（容器名 `csi-resizer`）调驱动的 `ControllerExpandVolume` 扩后端存储，kubelet 再调 `NodeExpandVolume` 扩节点上的文件系统，最后由 kubelet 把 `status.capacity` 改成 10Gi。三方之间不直接通信，**全部交接都靠 PVC 的 `status.allocatedResourceStatuses` 这一个字段**。
+一次在线扩容要经过四方：apiserver 的准入插件、external-resizer、kubelet，以及被后两者调用的驱动。前三方之间不直接通信，**全部交接都靠 PVC 的 `status.allocatedResourceStatuses` 这一个字段**。
 
 ```bash {linenos=inline}
 $ kubectl -n demo patch pvc data-pg-0 --type merge \
@@ -402,7 +402,7 @@ func (ctrl *resizeController) callResizeOnPlugin(
 4. 第 34 行：驱动说不需要节点扩容，直接把 `status.capacity` 改成新大小、删掉状态，并给 PVC 加 `volume.kubernetes.io/node-expansion-not-required: "true"`，告诉 kubelet 不必再做。
 5. 第 10~24 行：失败时按错误码分类处理，第五节展开。
 
-hostpath 的 `ControllerExpandVolume`（`pkg/hostpath/controllerserver.go`）只把内部记录的 `VolSize` 调大，返回 `NodeExpansionRequired: !hp.config.DisableNodeExpansion`，默认就是 `true`，所以 `data-pg-0` 停在了 `NodeResizePending`。
+hostpath 的 `ControllerExpandVolume`（`pkg/hostpath/controllerserver.go`）只把 `state.json` 里这块卷的 `VolSize` 调大——目录本身没有容量概念——并返回 `NodeExpansionRequired: !hp.config.DisableNodeExpansion`，默认就是 `true`，所以 `data-pg-0` 停在了 `NodeResizePending`。
 
 external-resizer 的工作到此结束，它不会去确认文件系统是否真的变大。下一节转到 node-1，看 kubelet 怎样发现这个变化。
 

@@ -9,7 +9,7 @@ author: "LinPr"
 description: "一个 StatefulSet 的 PVC 从 Pending 到被 postgres 写入第一个字节，要经过 PV 控制器、调度器、external-provisioner、AD 控制器、external-attacher、kubelet 和 CSI 驱动七方接力。本篇用 pg-0 这一个例子走完整条时间线，画出组件地图，并按源码说明这些组件为什么只通过 API 对象交接、每一次交接落在哪个字段或注解上。"
 ---
 
-> 先看全景：下图是本系列涉及的全部组件。上半部分的控制器互不调用，只读写 kube-apiserver 上的对象；CSI 驱动的 gRPC 只被 sidecar 和 kubelet 调用。后面每一篇都只放大其中一块。
+> 先看全景：下图是本系列涉及的全部组件。上半部分的控制器互不调用，只读写 kube-apiserver 上的对象；CSI 驱动的 gRPC 只被 sidecar 和 kubelet 调用。sidecar 指和驱动容器装在同一个 Pod 里的那几个外部控制器（external-provisioner、external-attacher 这类），3.1 节会把它们逐个摆开，它们为什么必须是独立容器，[前传 4.3 节](/posts/csi-in-tree-to-csi/)讲过。后面每一篇都只放大其中一块。
 
 {{< figure src="/images/posts/csi/00-component-map.svg" link="/images/posts/csi/00-component-map.svg" caption="组件地图：控制平面组件、sidecar、kubelet 和驱动各自读写哪些 API 对象，驱动的 gRPC 由谁调用（点击查看大图）" >}}
 
@@ -26,7 +26,7 @@ NAME       READY   STATUS    RESTARTS   AGE
 pod/pg-0   1/1     Running   0          14s
 ```
 
-这十几秒里，至少七个组件依次接手：PV 控制器、kube-scheduler、external-provisioner、AD 控制器、external-attacher、kubelet，最后是 CSI 驱动本身。它们分布在三类进程里，彼此几乎从不直接通信。
+这十几秒里，至少七个组件依次接手：PV 控制器、kube-scheduler、external-provisioner、attach/detach 控制器（下文简称 AD 控制器）、external-attacher、kubelet，最后是 CSI 驱动本身。它们分布在三类进程里，彼此几乎从不直接通信。
 
 本系列按这条时间线逐段拆开源码。本文基于 Kubernetes master 提交 `ce9710e5`（1.38 开发周期），sidecar 和驱动分别取 node-driver-registrar `8288101a`、external-provisioner `7edeeae7`（v6.4.0 之后）、external-attacher `fa0c6899`（v4.13.0 之后），以及 csi-driver-host-path、csi-driver-nfs 的 master。
 
@@ -92,7 +92,7 @@ spec:
 3. 第 7 行 `allowVolumeExpansion` 是扩容篇的前提，PVC 的 `requests.storage` 只有在它为 `true` 时才允许调大。
 4. 第 30–31 行与第 27 行的 `data` 对应。StatefulSet 控制器用「模板名-Pod 名」拼出 PVC 名，所以 PVC 叫 `data-pg-0`。
 
-集群有 `node-1`、`node-2` 两个节点，驱动 Pod 跑在 `node-1` 上，所以只有 `node-1` 的 CSINode 里有这个驱动；`pg-0` 也调度到 `node-1`。provisioner 用 PVC 的 UID 生成 PV 名，`data-pg-0` 的 UID 是 `7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`，PV 因此叫 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`。
+集群有 `node-1`、`node-2` 两个节点。`CSINode` 是每个节点一个的对象，记录本节点注册了哪些驱动，由该节点的 kubelet 写入（[02 篇](/posts/csi-02-registration/)）。驱动 Pod 只跑在 `node-1` 上，只有 `node-1` 的 kubelet 能看到它的 socket，所以只有 `node-1` 的 CSINode 里有这个驱动；`pg-0` 也调度到 `node-1`。provisioner 用 PVC 的 UID 生成 PV 名，`data-pg-0` 的 UID 是 `7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`，PV 因此叫 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`。
 
 ### 1.2 对照用的第二个驱动
 
@@ -115,7 +115,7 @@ volumeBindingMode: Immediate
 
 两个驱动在 Kubernetes 看来有三处差异，后文讲到对应环节时会展开：
 
-1. hostpath 的 CSIDriver 没写 `attachRequired`，默认值是 `true`，所以每次挂载都会生成 VolumeAttachment。nfs 的 CSIDriver 写了 `attachRequired: false`，整条 attach 链路被跳过，部署里也没有 external-attacher。
+1. hostpath 的 CSIDriver 没写 `attachRequired`，默认值是 `true`，所以每次挂载都会生成 VolumeAttachment。CSIDriver 是驱动向集群声明的配置对象，VolumeAttachment 则是「某块 PV 已经附着到某台节点」的记录，由 AD 控制器创建、external-attacher 回填状态。nfs 的 CSIDriver 写了 `attachRequired: false`，整条 attach 链路被跳过，部署里也没有 external-attacher。
 2. hostpath 的 Node service 声明 `STAGE_UNSTAGE_VOLUME`，kubelet 先 NodeStage 再 NodePublish。nfs 不声明这个能力，kubelet 直接 NodePublish。
 3. hostpath 的卷是节点本地目录，`NodeGetInfo` 报告 `topology.hostpath.csi/node` 拓扑，卷只能在建它的节点上用。nfs 不报告拓扑，卷在任何节点都能挂。
 
@@ -151,7 +151,7 @@ Events:
   Normal  Started                 kubelet                  Started container postgres
 ```
 
-这组事件来自四个不同的组件，排列顺序本身就是一条时间线：
+这组事件来自五个不同的组件，排列顺序本身就是一条时间线：
 
 1. 第 5 行是 PV 控制器第一次处理 `data-pg-0` 时发的。此时还没有 Pod 用它，WaitForFirstConsumer 模式下 PV 控制器什么都不做。
 2. 第 6 行同样来自 PV 控制器，但已经是 `pg-0` 被调度之后。它给 PVC 写上了 `volume.kubernetes.io/storage-provisioner` 注解，然后宣布「等外部 provisioner」。
@@ -180,7 +180,7 @@ Events:
 | 9 | external-attacher | 新的 VolumeAttachment | 驱动支持时调 `ControllerPublishVolume`，写 `status.attached: true` | [06](/posts/csi-06-binding-and-attach/) |
 | 10 | AD 控制器 | `status.attached` 为 `true` | 写 node-1 的 `status.volumesAttached`，发 `SuccessfulAttachVolume` | [06](/posts/csi-06-binding-and-attach/) |
 | 11 | kubelet VolumeManager | Pod 分到本节点 | desiredStateOfWorld 加入这块卷，等 attach 完成 | [07](/posts/csi-07-kubelet-volume-manager/) |
-| 12 | kubelet → 驱动 | 卷已 attach | `NodeStageVolume` 到 globalmount，再 `NodePublishVolume` 到 Pod 目录 | [08](/posts/csi-08-stage-and-publish/) |
+| 12 | kubelet → 驱动 | 卷已 attach | `NodeStageVolume` 把卷挂到节点级的 globalmount 目录，再 `NodePublishVolume` 挂进 Pod 的卷目录 | [08](/posts/csi-08-stage-and-publish/) |
 | 13 | kubelet → 容器运行时 | 卷已 mount | 把 Pod 目录 bind mount 进容器的 `/var/lib/postgresql/data` | [08](/posts/csi-08-stage-and-publish/) |
 
 这张表有两个规律，后文的源码会反复印证：
@@ -480,7 +480,7 @@ trivialHandler 的逻辑只有一条分支：
 | [04](/posts/csi-04-scheduler/) | 调度器 | VolumeBinding 怎么按拓扑和容量选节点，PreBind 等什么 |
 | [05](/posts/csi-05-provisioning/) | external-provisioner | `CreateVolume` 的请求怎么拼，PV 怎么生成 |
 | [06](/posts/csi-06-binding-and-attach/) | 绑定与 attach | PV 和 PVC 怎么互相绑定，AD 控制器和 external-attacher 怎么配合 |
-| [07](/posts/csi-07-kubelet-volume-manager/) | kubelet VolumeManager | DSW/ASW 和 reconciler 怎么决定何时挂载 |
+| [07](/posts/csi-07-kubelet-volume-manager/) | kubelet VolumeManager | 记录「该挂哪些卷」「已挂哪些卷」的两份缓存与 reconciler 怎么决定何时挂载 |
 | [08](/posts/csi-08-stage-and-publish/) | NodeStage 与 NodePublish | 两次挂载各挂到哪个目录，为什么要分两步 |
 | [09](/posts/csi-09-runtime/) | 运行期 | 卷用量统计、健康检查、节点故障时卷怎么处理 |
 | [10](/posts/csi-10-expansion/) | 扩容 | 从改 PVC 到文件系统变大，controller 端和 node 端各做什么 |

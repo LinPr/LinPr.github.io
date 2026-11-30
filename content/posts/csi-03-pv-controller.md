@@ -9,7 +9,7 @@ author: "LinPr"
 description: "data-pg-0 刚被 StatefulSet 控制器建出来时一直是 Pending，这段时间里 apiserver、PV 控制器各做了什么。本篇按源码讲清 pvc-protection finalizer 何时加上、syncUnboundClaim 怎么按 volumeBindingMode 分叉、storage-provisioner 注解在哪一刻写上，以及 Immediate 模式为什么会把卷建错节点。"
 ---
 
-[csi 02](/posts/csi-02-registration/) 结束时，hostpath 驱动已经在 node-1 和 node-2 上注册完毕：每个节点的 CSINode 里有 `hostpath.csi.k8s.io` 这一项，`topologyKeys` 是 `topology.hostpath.csi/node`，节点上也打好了同名 label。驱动就位，接下来提交业务负载：
+[csi 02](/posts/csi-02-registration/) 结束时，hostpath 驱动已经注册完毕：`node-1` 的 `CSINode` 里有 `hostpath.csi.k8s.io` 这一项，`topologyKeys` 是 `topology.hostpath.csi/node`，`node-1` 上也打好了同名 label；`node-2` 上没有驱动 Pod，它的 `CSINode` 里没有这一项。驱动就位，接下来提交业务负载：
 
 ```yaml {linenos=inline}
 # StorageClass 与 StatefulSet（namespace demo 已存在）
@@ -60,7 +60,7 @@ spec:
 
 这份清单里和存储有关的配置集中在三处：
 
-1. 第 6 行 `provisioner: hostpath.csi.k8s.io` 决定由哪个驱动建卷，它必须和驱动 `GetPluginInfo` 返回的名字一致。第 7–8 行的 `kind: fast` 原样传给驱动，指定 hostpath 从哪个容量池分配，[csi 04](/posts/csi-04-scheduler/) 和 [csi 05](/posts/csi-05-provisioning/) 会用到它。
+1. 第 6 行 `provisioner: hostpath.csi.k8s.io` 决定由哪个驱动建卷，它必须和驱动 `GetPluginInfo` 返回的名字一致。第 7–8 行的 `kind: fast` 不带任何前缀，会原样进入 `CreateVolume` 请求的 `parameters`，由驱动自己解释——hostpath 拿它选节点上的一块目录当容量池，这个键从哪来、怎么用，[csi 05](/posts/csi-05-provisioning/) 拆请求时详述。
 2. 第 10 行 `volumeBindingMode: WaitForFirstConsumer` 让绑定推迟到 Pod 被调度之后，是本篇的主角。
 3. 第 36–44 行的 `volumeClaimTemplates` 是 PVC 模板，StatefulSet 控制器按它给每个副本生成一个 PVC，`pg` 只有一个副本，所以只生成 `data-pg-0`。
 

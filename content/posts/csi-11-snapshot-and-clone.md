@@ -91,7 +91,7 @@ external-snapshotter 仓库编出两个二进制，代码分别在 `pkg/common-c
 4. `checkandAddSnapshotFinalizers` 补上 finalizer（第七节的表格列出全部）；
 5. 快照未就绪或未绑定时进 `syncUnreadySnapshot`，否则进 `syncReadySnapshot`。
 
-`syncUnreadySnapshot` 再按来源分三种：`spec.source.volumeSnapshotContentName` 非空的是预先导入的快照，直接去绑定已有 Content；属于 VolumeGroupSnapshot 的成员由组快照流程处理；剩下的动态快照先按名字找 Content，找不到才调 `createSnapshotContent`。
+`syncUnreadySnapshot` 再按来源分三种：`spec.source.volumeSnapshotContentName` 非空的是预先导入的快照，直接去绑定已有 Content；属于 VolumeGroupSnapshot（一次为多块卷取同一时刻快照的对象，第八节展开）的成员由组快照流程处理；剩下的动态快照先按名字找 Content，找不到才调 `createSnapshotContent`。
 
 ### 2.2 createSnapshotContent 填了哪些字段
 
@@ -443,7 +443,7 @@ spec:
 
 所以上面这个 PVC 存进 etcd 后两个字段都有值，内容相同。
 
-**指向任意 CRD（交给 volume populator）的来源只能写在 `dataSourceRef` 里，写在 `dataSource` 里会被第 2 步丢掉。** 控制这一能力的 AnyVolumeDataSource gate 在 1.33 GA，随后在 1.37 周期被删除（kubernetes 提交 9a1b8cbe492），现在 `dataSourceRef` 总是可用。
+**指向任意 CRD（交给 volume populator）的来源只能写在 `dataSourceRef` 里——volume populator 是集群里单独部署的控制器，它读 `dataSourceRef` 指向的对象，把数据写进新卷——写在 `dataSource` 里会被第 2 步丢掉。** 控制这一能力的 AnyVolumeDataSource gate 在 1.33 GA，随后在 1.37 周期被删除（kubernetes 提交 9a1b8cbe492），现在 `dataSourceRef` 总是可用。
 
 ### 5.2 external-provisioner 的校验
 
@@ -529,7 +529,7 @@ func (p *csiProvisioner) getSnapshotSource(ctx context.Context, claim *v1.Persis
 | kube-apiserver | `--feature-gates=CrossNamespaceVolumeDataSource=true` | `DropDisabledFields` 丢掉带 `namespace` 的 `dataSourceRef`，PVC 变成空卷 |
 | external-provisioner | `--feature-gates=CrossNamespaceVolumeDataSource=true` | `p.dataSource` 报 gate 关闭的错误 |
 
-gate 打开之后，`p.dataSource` 还会在来源所在的命名空间列出 Gateway API 的 ReferenceGrant，`IsGranted` 不通过就拒绝（`pkg/controller/controller.go` 的 `dataSource` 函数末尾）。授权由来源命名空间的管理员决定，PVC 所在命名空间的用户没法自己给自己授权。
+gate 打开之后，`p.dataSource` 还会在来源所在的命名空间列出 Gateway API 的 ReferenceGrant——它是跨命名空间的授权对象，写明「哪个命名空间里的哪类对象可以引用我这里的快照」——`IsGranted` 不通过就拒绝（`pkg/controller/controller.go` 的 `dataSource` 函数末尾）。授权由来源命名空间的管理员决定，PVC 所在命名空间的用户没法自己给自己授权。
 
 恢复这条路走完了，用的是快照里的数据。如果来源换成另一个 PVC，数据从活着的卷直接复制，下一节看克隆的不同之处。
 

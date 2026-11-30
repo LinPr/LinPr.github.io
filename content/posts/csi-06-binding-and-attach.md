@@ -9,7 +9,7 @@ author: "LinPr"
 description: "external-provisioner 交回 PV 之后，PVC 还差 volumeName 和 bind-completed 两个字段，调度器 PreBind 在等它们；随后 attach/detach 控制器建出 VolumeAttachment，external-attacher 把 status.attached 写上去。本篇按源码讲清这两次交接，以及 hostpath 与 nfs 在这条路上的分叉。"
 ---
 
-[csi 05](/posts/csi-05-provisioning/) 结束时，external-provisioner 已经把 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c` 这个 PV 创建好，`spec.csi.volumeHandle` 是驱动返回的 `2b8f6f4e-9d3c-11f0-9a1e-3a7c5d2e1b40`，`spec.claimRef` 也已经指向 `demo/data-pg-0`。但在这一刻，PVC 仍然是 `Pending`，`pg-0` 仍然是 `ContainerCreating`。
+[csi 05](/posts/csi-05-provisioning/) 结束时，external-provisioner 已经把 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c` 这个 PV 创建好，`spec.csi.volumeHandle` 是驱动返回的 `2b8f6f4e-9d3c-11f0-9a1e-3a7c5d2e1b40`，`spec.claimRef` 也已经指向 `demo/data-pg-0`。但在这一刻，PVC 仍然是 `Pending`，`pg-0` 还停在调度器的 PreBind 里、没有 `spec.nodeName`——卷建好了，绑定与附着都还没发生。
 
 从 `kubectl` 看，接下来几秒里三件事依次发生：
 
@@ -30,7 +30,7 @@ Events:
   Normal  SuccessfulAttachVolume     4s    attachdetach-controller  AttachVolume.Attach succeeded for volume "pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c"
 ```
 
-这三行输出对应本篇要讲的两级交接：**PV 控制器和调度器把「哪块卷归哪个 PVC、Pod 在哪台机器」写进 PVC/PV 的字段，AD 控制器和 external-attacher 再把这些字段变成一条 VolumeAttachment**。kubelet 到 `08` 篇才登场，本篇只讲到它该读的对象被写好的那一刻。
+这三行输出对应本篇要讲的两级交接：**PV 控制器和调度器把「哪块卷归哪个 PVC、Pod 在哪台机器」写进 PVC/PV 的字段，kube-controller-manager 里的 attach/detach 控制器（下文简称 AD 控制器）与驱动一侧的 external-attacher 再把这些字段变成一条 VolumeAttachment**。VolumeAttachment 是存储 API 里的一个对象，记「某块 PV 已经附着到某台节点」，`spec.attacher` 写驱动名，`status.attached` 由 external-attacher 回填。kubelet 到 `08` 篇才登场，本篇只讲到它该读的对象被写好的那一刻。
 
 {{< figure src="/images/posts/csi/06-binding-attach.svg" link="/images/posts/csi/06-binding-attach.svg" caption="绑定的两次交接：PV 控制器写 PVC 的 volumeName 与 bind-completed，调度器写 Pod 的 nodeName，AD 控制器与 external-attacher 合伙写出 VolumeAttachment（点击查看大图）" >}}
 
@@ -370,7 +370,7 @@ spec:
 
 ### 2.1 什么 Pod 会进 AD 控制器的 desiredStateOfWorld
 
-AD 控制器的起点也是 informer：Pod 的 Add 事件触发 `podAdd`，进而调用 `ProcessPodVolumes`。这个函数的第一段就在过滤「什么样的 Pod 才值得附着」：
+AD 控制器的起点也是 informer：Pod 的 Add 事件触发 `podAdd`，进而调用 `ProcessPodVolumes`。它在内存里维护两个集合：`desiredStateOfWorld`（下文简称 DSW，记「哪些卷应该附着到哪些节点」，来自 Pod 与 Node 事件）和 `actualStateOfWorld`（下文简称 ASW，记「实际上已经附着」的卷与节点，来自 VolumeAttachment 与节点状态）。两者都不落盘，控制器重启后重新填一遍。`ProcessPodVolumes` 的第一段就在过滤「什么样的 Pod 才值得进 DSW」：
 
 ```go {linenos=inline}
 // pkg/controller/volume/attachdetach/util/util.go
@@ -622,7 +622,7 @@ sha256("2b8f6f4e-9d3c-11f0-9a1e-3a7c5d2e1b40" + "hostpath.csi.k8s.io" + "node-1"
 
 external-attacher 是每个驱动一份的 sidecar，watch 所有 `spec.attacher` 等于自己驱动名的 VolumeAttachment，然后调用驱动的 `ControllerPublishVolume`。
 
-hostpath 的 `deploy/kubernetes-latest`（指向 `kubernetes-1.36`）把它和另外五个 sidecar、一个驱动放进同一个单副本 StatefulSet `csi-hostpathplugin`（`replicas: 1`），七个容器依次是：
+hostpath 的 `deploy/kubernetes-latest`（指向 `kubernetes-1.36`）把它和另外六个 sidecar、一个驱动放进同一个单副本 StatefulSet `csi-hostpathplugin`（`replicas: 1`），七个容器依次是：
 
 1. `hostpath`：`registry.k8s.io/sig-storage/hostpathplugin:v1.18.0`，参数 `--drivername=hostpath.csi.k8s.io --v=5 --endpoint=$(CSI_ENDPOINT) --nodeid=$(KUBE_NODE_NAME)`，没有 `--enable-attach`；
 2. `node-driver-registrar`：`csi-node-driver-registrar:v2.18.0`；
@@ -822,7 +822,7 @@ status:
 
 ### 4.2 publish_context 从 VA 读到 kubelet
 
-kubelet 侧读 VA 的函数是 `getPublishContext`，`MountDevice` 和 `SetUpAt` 各调一次：
+kubelet 侧读 VA 的函数是 `getPublishContext`。kubelet 把挂载拆成两步，`MountDevice` 对应驱动侧的 `NodeStageVolume`、`SetUpAt` 对应 `NodePublishVolume`（`08` 篇讲这两级），两处各调一次，因为 attach 的产物对两级挂载都有用：
 
 ```go {linenos=inline}
 // pkg/volume/csi/csi_plugin.go
@@ -855,7 +855,7 @@ func (p *csiPlugin) getPublishContext(client clientset.Interface, handle, driver
 2. 用同一个 `getAttachmentName` 公式算出 VA 名字（第 11 行）；
 3. 直接 Get 这个 VA（第 14 行），把 `status.attachmentMetadata` 原样返回（第 23 行）。
 
-这就解释了 `03` 篇里为什么 kubelet 必须能算出 VA 名字：它不 watch VA，也不遍历列表，只按公式点名要。名字算错或 VA 还没建，就会得到 `VolumeAttachment "csi-..." not found`，表现为 `FailedMount`。
+这也说明 kubelet 一侧为什么不 watch VA：它用同一个 `getAttachmentName` 公式算出名字，再按名字点名要（`07` 篇按这个思路讲 `WaitForAttach`）。名字算错或 VA 还没建，就会得到 `VolumeAttachment "csi-..." not found`，表现为 `FailedMount`。
 
 失败怎么处理取决于调用点。`MountDevice` 把错误包成 `TransientOperationFailure`，`SetUpAt` 也一样——两者都认为「VA 还没准备好」是暂时的，下一轮重试即可。这与 `NodePublishVolume` 返回 `UncertainProgressError` 的语义不同：前者保证驱动没被调用，后者可能已经调用过。
 
@@ -881,7 +881,7 @@ hostpath 默认部署下 `attachmentMetadata` 是空的，所以 hostpath 驱动
 
 这张表里有两处竞态值得单独说。
 
-第一处是 t2 与 t2+ 之间。如果 `checkBindings` 在 t2 返回 true，但 `DefaultBinder.Bind` 因为冲突失败，Pod 会带着 `spec.nodeName` 空着回到调度队列；PVC 上却已经留着 `selected-node: node-1`。`04` 篇讲过，`VolumeBinding` 的 `EventsToRegister` 会监听 Pod 的更新，Pod 重新入队时它先看 PVC 已有的绑定结果，不会重复供给——所以这种情况下重试是安全的，代价只是多一轮调度。
+第一处是 t2 与 t2+ 之间。如果 `checkBindings` 在 t2 返回 true，但 `DefaultBinder.Bind` 因为冲突失败，Pod 会带着 `spec.nodeName` 空着回到调度队列；PVC 上却已经留着 `selected-node: node-1`。`04` 篇讲过，`VolumeBinding` 的 `EventsToRegister` 注册了 PVC 与 PV 的更新；这次重试之所以安全，是因为 PVC 上还留着 `selected-node`，新一轮调度的 Reserve 会直接复用这个节点、不会重新供给，等到 PV 控制器写下 `bind-completed`，PreBind 就能通过——所以代价只是多一轮调度。
 
 第二处是 RWO 卷在节点之间的迁移。本例走不到这条：只有 `node-1` 上装了驱动，PV 的 `accessible_topology` 也只写 `node-1`，`pg-0` 重建后仍然落在同一台机器上，AD 控制器看到的始终是同一条「卷已在 node-1 附着」。但如果一块卷在一个节点上的卸载还没完成、Pod 又在另一个节点上被调度，AD 控制器在 `attachDesiredVolumes` 的第 3 道检查处就会命中，走 `reportMultiAttachError`：
 
@@ -940,7 +940,7 @@ hostpath 默认部署下 `attachmentMetadata` 是空的，所以 hostpath 驱动
 | kubelet 拿到的 `publish_context` | 空 | 空（`skipAttach` 直接返回 nil） |
 | 是否给 PV 加 `external-attacher/<driver>` finalizer | 不加 | 不加 |
 
-两张表里同一个结果（`publish_context` 为空）来自两条不同的路径：hostpath 是「建了 VA，但 trivial handler 只写 `Attached=true`、metadata 为 nil」；nfs 是「压根没有 VA，`getPublishContext` 在第一步就返回」。排查时区分这两种情况的办法是看 `kubectl get volumeattachment` 有没有那条 `csi-<sha256>`：有就是前者，没有就是后者。
+上表两列里同一个结果（`publish_context` 为空）来自两条不同的路径：hostpath 是「建了 VA，但 trivial handler 只写 `Attached=true`、metadata 为 nil」；nfs 是「压根没有 VA，`getPublishContext` 在第一步就返回」。排查时区分这两种情况的办法是看 `kubectl get volumeattachment` 有没有那条 `csi-<sha256>`：有就是前者，没有就是后者。
 
 这也说明 `attachRequired` 不是「驱动愿不愿意实现 attach」，而是「Kubernetes 要不要为它跑 attach 这一整套」：nfs 存储本身是网络文件系统，多节点同时挂载是常态，`SINGLE_NODE_MULTI_WRITER` 才是它关心的能力；hostpath 是单机目录，语义上应该独占，但它的示例部署选择不实现真正的 publish，让 VolumeAttachment 退化成一条记录。
 

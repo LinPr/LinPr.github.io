@@ -43,11 +43,11 @@ Events:
 
 插件的打分函数与 assume cache 的版本号机制在 [调度器系列第 11 篇](/posts/sched-plugin-11-volume-binding/) 里讲过；容量上限的计数细节在 [第 10 篇](/posts/sched-plugin-10-node-volume-limits/)。本篇关心的是它们和存储组件之间的交接。
 
-## 一、五个插件，一次交棒
+## 一、四个插件，一次交棒
 
 ### 1.1 与存储有关的插件各读什么
 
-`pg-0` 被调度时，kube-scheduler 的默认插件里有四个会碰存储。它们按扩展点顺序执行，各自读不同的对象，任何一个拒绝，节点就被排除。
+`pg-0` 被调度时，kube-scheduler 的默认插件里有四个会碰存储。调度框架把一次调度拆成若干**扩展点**（PreFilter、Filter、Reserve、PreBind 这些阶段），插件启动时声明自己参与哪些，任何一个扩展点返回失败，相应节点或被排除、或整个 Pod 回队列。下面四个插件按扩展点顺序执行，各自读不同的对象：
 
 {{< figure src="/images/posts/csi/04-scheduler-handoff.svg" link="/images/posts/csi/04-scheduler-handoff.svg" caption="调度器为 pg-0 选节点的过程：左列是调度周期与绑定周期的各步骤，右列是收到 PVC Update 的存储组件，橙色与灰色虚线是两条回执路径（点击查看大图）" >}}
 
@@ -61,6 +61,8 @@ Events:
 | NodeVolumeLimits（`CSILimits`） | PreFilter、Filter | `CSINode.allocatable.count`、CSIDriver、VolumeAttachment、PVC | hostpath 没有写 `allocatable.count`，Filter 直接返回 |
 
 前两行说明一个反直觉的事实：**在 WaitForFirstConsumer 模式下，调度器自己并不知道卷最终建在哪。** 它只判断「把卷建在这个节点上，可行吗」，可行就把节点写进 PVC，剩下的交给 external-provisioner。
+
+表里 `VolumeAttachment` 是存储 API 里的一个对象，记「某块 PV 已经附着到某台节点」，由 AD 控制器创建、由 external-attacher 回填状态，[csi 06](/posts/csi-06-binding-and-attach/) 整篇讲它；本节只把它当作「这个节点上已经挂了哪些卷」的计数来源。
 
 ### 1.2 交棒只有一个动作
 
@@ -245,7 +247,7 @@ Filter 对每个可行节点调用 `findMatchingVolumes` 与 `checkVolumeProvisi
 
 这段代码在 Filter 里每节点各执行一次，处理方式如下：
 
-1. 第 33–40 行，PVC 上已经有 `selected-node` 时只接受同一个节点，其它节点直接判失败。这条快速路径服务的是「重试」场景，不是第一次调度。
+1. 第 33–40 行，PVC 上已经有 `selected-node` 时只接受同一个节点，其它节点直接判失败。这条快速路径服务的是「重试」场景：上一轮绑定失败时注解还留在 PVC 上（5.3 节第一种情况），新一轮调度只能回到同一个节点；第一次调度时 PVC 上还没有这个注解，走不到这里。
 2. 第 47–54 行，没有 `selected-node` 的 PVC 走 `findMatchingVolumes`，在集群的 Available PV 里找能用的。`data-pg-0` 找不到。
 3. 第 56–63 行，找不到 PV 的 PVC 走 `checkVolumeProvisions`，返回值决定 `unboundVolumesSatisfied` 与 `sufficientStorage` 两个布尔量。
 4. 这两个布尔量在本块第 9–23 行的 defer 里被翻译成 reason 字符串。
@@ -394,7 +396,7 @@ func (b *volumeBinder) hasEnoughCapacity(logger klog.Logger, provisioner string,
 | hostpath | `deploy/kubernetes-latest` | 未设置 | 没有，provisioner 也没带 `--enable-capacity` | 跳过 |
 | nfs | 只有一个 Deployment | 未设置 | 没有 | 跳过 |
 
-算例可以直接从代码推出来。`kubernetes-distributed` 的驱动带 `--capacity=fast=100Gi`，`GetCapacity` 返回的可用容量是 100Gi 减去已用（`pkg/hostpath/controllerserver.go` 的 `GetCapacity`），`MaximumVolumeSize` 再与 `--max-volume-size` 的默认值 1Ti 取小。本系列时间线里 node-1、node-2 的池子都是空的，容量检查不构成约束；把 node-1 的 `fast` 池填到已用 98Gi，这条检查真正起作用的样子是：可用 2Gi，`MaximumVolumeSize` 是 2Gi，`data-pg-0` 请求 5Gi，`capacitySufficient` 为假，Filter 在 node-1 上给出 `ErrReasonNotEnoughSpace`，Pod 于是落到池子还空着的 node-2。**这条约束只存在于带 `--enable-capacity` 的部署里**，集中部署没有 `CSIStorageCapacity` 对象，第 2 步就直接返回 `true`。
+算例按 `kubernetes-distributed` 那套部署推：它的驱动带 `--capacity=fast=100Gi`，`GetCapacity` 返回的可用容量是 100Gi 减去已用（`pkg/hostpath/controllerserver.go` 的 `GetCapacity`），`MaximumVolumeSize` 再与 `--max-volume-size` 的默认值 1Ti 取小。本系列时间线用的是 `kubernetes-latest`，没有容量上报，这条检查直接跳过；把 node-1 的 `fast` 池填到已用 98Gi，它真正起作用的样子是：可用 2Gi，`MaximumVolumeSize` 是 2Gi，`data-pg-0` 请求 5Gi，`capacitySufficient` 为假，Filter 在 node-1 上给出 `ErrReasonNotEnoughSpace`，Pod 于是落到池子还空着的 node-2。**这条约束只存在于带 `--enable-capacity` 的部署里**，集中部署没有 `CSIStorageCapacity` 对象，第 2 步就直接返回 `true`。
 
 ### 3.4 卷数量上限：CSINode.allocatable.count
 
@@ -445,7 +447,7 @@ func getVolumeLimits(csiNode *storagev1.CSINode) map[string]int64 {
 1. 驱动不在 `nodeVolumeLimits` 里，`ok` 为假，第 9–11 行的超限判断整段跳过。
 2. 在表里则比较 `currentVolumeCount+count` 与上限，超过返回 `Unschedulable` 与 `node(s) exceed max volume count`。
 
-hostpath 的 `--maxvolumespernode` 默认是 0，`NodeGetInfo` 原样返回 0，kubelet 只在 `maxAttachLimit > 0` 时写 `allocatable.count`（`pkg/volume/csi/nodeinfomanager/nodeinfomanager.go` 的 `keepAllocatableCount` 与 `installDriverToCSINode`），于是 `data-pg-0` 这一项完全没有触发。`csi-hostpath-driverinfo.yaml` 里 `attachRequired: false`，也不会有 VolumeAttachment 参与计数。nfs 同理。
+hostpath 的 `--maxvolumespernode` 默认是 0，`NodeGetInfo` 原样返回 0，kubelet 只在 `maxAttachLimit > 0` 时写 `allocatable.count`（`pkg/volume/csi/nodeinfomanager/nodeinfomanager.go` 的 `keepAllocatableCount` 与 `installDriverToCSINode`），于是 `data-pg-0` 这一项完全没有触发。`deploy/kubernetes-latest` 的 `csi-hostpath-driverinfo.yaml` 没有写 `attachRequired`，默认补成 `true`，VolumeAttachment 是存在的、也会参与计数；只是上限本身没写进 `CSINode`，这项检查仍然不触发。nfs 同理。
 
 ## 四、Reserve 与 PreBind：从内存到 apiserver
 
@@ -711,7 +713,7 @@ func (b *volumeBinder) isPVCFullyBound(pvc *v1.PersistentVolumeClaim) bool {
 
 上一节的失败有明确回执。这一节看两种没有回执的情况，它们的处理方式不同。
 
-1. provisioner 一直不返回：600 秒后 `PollUntilContextTimeout` 到期，`BindPodVolumes` 返回 `binding volumes: ...` 错误，同样进入 `handleBindingCycleError` 重排。PVC 上的 `selected-node` 还在，下一次调度时 `FindPodVolumes` 第 4–11 行只接受 node-1，Pod 会再试一次同一节点。
+1. provisioner 一直不返回：600 秒后 `PollUntilContextTimeout` 到期，`BindPodVolumes` 返回 `binding volumes: ...` 错误，同样进入 `handleBindingCycleError` 重排。PVC 上的 `selected-node` 还在，下一次调度时 3.1 节那段快速路径（代码块第 33–40 行）只接受 node-1，Pod 会再试一次同一节点。
 2. 等待期间 `pg-0` 被删除：`checkBindings` 开头的 `podLister` 检查发现 Pod 已不在，返回 `pod does not exist any more`，轮询立即结束，不必等满 600 秒。
 
 两种情况下 `Bind` 都不会执行，Pod 的 `spec.nodeName` 保持为空。
