@@ -310,13 +310,63 @@ func (p *csiPlugin) CanSupport(spec *volume.Spec) bool {
 
 **in-tree 插件没有消失，它缩小成了一个翻译层**：对内实现 kubelet 的接口，对外把调用翻译成 gRPC。这也是为什么 `pkg/volume/csi` 至今还在核心代码里——kubelet 需要一个进程内的入口，而 kubelet 不会去 watch 一个 socket 目录并自己实现协议。
 
-### 4.3 sidecar 补上的是「谁来发起」
+### 4.3 sidecar：跟驱动装在同一个 Pod 里的四个小程序
 
-kubelet 侧的转发解决了一半问题，另一半在控制面。provisioner、attacher、resizer、snapshotter 这四个动作原先写在 kube-controller-manager 里，CSI 之后变成每个驱动自带的 sidecar。
+4.2 节只解决了 kubelet 这一侧：kubelet 连上驱动，把挂载翻译成 RPC。但这块卷在进入 kubelet 之前，还有三个人要在控制面做事——建卷、把卷接到节点、把卷扩到更大，再加一个打快照。in-tree 时代这些动作写在 kube-controller-manager 里，CSI 之后变成了**跟驱动容器装在同一个 Pod 里的独立容器**，社区叫它们 sidecar。
 
-原因有三个，缺一不可：sidecar 与驱动同 Pod，能连上 `/csi/csi.sock`；sidecar 有独立的 ServiceAccount 与 watch 权限；sidecar 跟驱动一起发版，接口变更不用等 Kubernetes。
+sidecar 长什么样，看一份部署最直接：
 
-代价 01 篇 3.2 节算过：容器数随驱动数量线性增长，版本组合变多。这是把耦合从「编译期」换成「部署期」的必然结果。
+```yaml {linenos=inline}
+# csi-driver-host-path/deploy/kubernetes-1.35/hostpath/csi-hostpath-plugin.yaml（节选）
+      serviceAccountName: csi-hostpathplugin-sa
+      containers:
+        - name: hostpath
+          image: registry.k8s.io/sig-storage/hostpathplugin:v1.18.0
+          args:
+            - "--drivername=hostpath.csi.k8s.io"
+            - "--v=5"
+            - "--endpoint=$(CSI_ENDPOINT)"
+            - "--nodeid=$(KUBE_NODE_NAME)"
+          # ...
+        - name: node-driver-registrar
+          image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.0
+          # ...
+        - name: liveness-probe
+          volumeMounts:
+            - mountPath: /csi
+              name: socket-dir
+          image: registry.k8s.io/sig-storage/livenessprobe:v2.20.0
+          # ...
+        - name: csi-attacher
+          image: registry.k8s.io/sig-storage/csi-attacher:v4.13.0
+          # ...
+        - name: csi-provisioner
+          image: registry.k8s.io/sig-storage/csi-provisioner:v6.4.0
+          # ...
+        - name: csi-resizer
+          image: registry.k8s.io/sig-storage/csi-resizer:v2.3.0
+          # ...
+        - name: csi-snapshotter
+          image: registry.k8s.io/sig-storage/csi-snapshotter:v8.7.0
+          # ...
+```
+
+这段节选说明这个 Pod 里一共有七个容器，按职责分四类：
+
+1. 第 4–11 行是驱动本体 `hostpath`，只实现 Identity、Controller、Node 三组 gRPC service，不认识任何 Kubernetes API 对象。
+2. 第 12–17 行是 `node-driver-registrar` 与 `liveness-probe`，前者负责向 kubelet 注册（02 篇），后者定期调 `Probe`。
+3. 第 18–20 行是 `csi-attacher`，盯着 `VolumeAttachment`，看到新对象就调 `ControllerPublishVolume`。
+4. 第 21–19 行往后的三个是 `csi-provisioner`（盯着 PVC，调 `CreateVolume` 并写回 PV）、`csi-resizer`（盯着 PVC 容量变化，调 `ControllerExpandVolume`）与 `csi-snapshotter`（盯着 `VolumeSnapshotContent`，调 `CreateSnapshot`）。
+
+第 1 行末尾的 `csi-hostpathplugin-sa` 是这四个 sidecar 共用的身份；它们都要读写集群里的对象，没有一个能在没有 RBAC 的情况下工作。各容器之间不通过网络通信，只共享 Pod 里的 `/csi` 卷，转发到同一个 `/csi/csi.sock`。
+
+每个 sidecar 都是「watch 一种对象、调一个 RPC、把结果写回对象」这三步，所以它们也叫 external-* 控制器。它们必须是独立容器的原因有三个，缺一不可：
+
+1. 必须能连上驱动的 socket。socket 在驱动 Pod 里，只有同一个 Pod 的容器才共享这个文件系统。
+2. 必须有 watch 权限。sidecar 需要自己的 ServiceAccount 和 RBAC，才能读 PVC、写 PV、改 `VolumeAttachment`。
+3. 必须能自己发版。sidecar 与驱动一起升级，接口变更不用等 Kubernetes 发新版本。
+
+这也解释了一个看起来多余的事实：in-tree 的 provisioner 明明在 kube-controller-manager 里运行得好好的，CSI 之后却要为**每一个驱动**再部署一份。代价 01 篇 3.2 节算过——容器数随驱动数量线性增长，版本组合变多。这是把耦合从「编译期」换成「部署期」的必然结果：**Kubernetes 只保留 API 对象这个交接面，谁来执行交给驱动自己带。**
 
 ### 4.4 为什么是 gRPC
 
