@@ -38,7 +38,7 @@ pod/pg-0   1/1     Running   0          14s
 
 ## 一、贯穿全系列的例子
 
-后面十五篇都用同一套对象名，读者在任何一篇看到 `data-pg-0` 都指同一个 PVC。本节先把这些对象和它们的初始状态列清楚。
+后面十七篇都用同一套对象名，读者在任何一篇看到 `data-pg-0` 都指同一个 PVC。本节先把这些对象和它们的初始状态列清楚。
 
 ### 1.1 提交的对象
 
@@ -112,6 +112,19 @@ hostpath node-driver-registrar liveness-probe csi-attacher csi-provisioner csi-r
 
 `node-2` 上没有这个 Pod 的任何容器：既没有 `hostpathplugin` 进程，也没有 socket 文件，也没有 registrar 去找 `node-2` 的 kubelet 报到。
 
+原因只有一个：这套清单用的是 `replicas: 1` 的 StatefulSet，全集群只造一个 Pod。清单里没有写节点亲和，它落在 `node-1` 只是这一次调度的结果。仓库在清单里写明了这个限制——「Host path driver only works when everything runs on a single node」——它是为本地调试和跑 csi-sanity 准备的，**不是生产驱动的部署方式**。
+
+生产驱动把同样的七类角色拆成两份负载，csi-driver-nfs 就是这样部署的：
+
+| 负载 | 跑在哪 | 里面的容器 | 为什么这样拆 |
+| --- | --- | --- | --- |
+| Deployment `csi-nfs-controller` | 全集群一份，任意节点 | 驱动、`liveness-probe`、`csi-provisioner`、`csi-resizer`、`csi-snapshotter` | 建卷、扩容、快照只需要调存储后端，和 Pod 在哪个节点无关 |
+| DaemonSet `csi-nfs-node` | 每个节点一份 | 驱动、`node-driver-registrar`、`liveness-probe` | 挂载必须在 Pod 所在节点本地执行，每台机器都得有驱动进程 |
+
+{{< figure src="/images/posts/csi/00-deploy-forms.svg" link="/images/posts/csi/00-deploy-forms.svg" caption="同样七类容器的两种摆法：上面是 hostpath 的演示部署，所有角色挤在 node-1 的一个 Pod 里；下面是 nfs 的生产部署，controller 一份、node 插件每台机器一份（点击查看大图）" >}}
+
+两份负载里的「驱动」是同一个镜像、同一个二进制，只是 controller 那份只对外提供 Controller service 的调用，node 那份只被本机的 kubelet 调用。本系列用 hostpath 的单 Pod 形态，是因为它把所有角色放在一处，读源码时不用来回切换；遇到部署形态会改变行为的地方，会单独对照 nfs 或 hostpath 的 `deploy/kubernetes-distributed`（每节点一个 DaemonSet）。
+
 ### 1.3 CSINode：每个节点都有，但内容不一样
 
 `CSINode` 是集群级的 API 对象，名字和节点同名，**每个节点一个**。它不是驱动创建的，而是每个节点上的 kubelet 启动时自己创建的（`pkg/volume/csi/nodeinfomanager/nodeinfomanager.go` 的 `CreateCSINode`），刚创建时 `spec.drivers` 是空列表。之后只有当本节点的 registrar 来报到、kubelet 连上驱动 socket 问清楚驱动信息，kubelet 才往这个列表里追加一项。
@@ -143,11 +156,42 @@ spec:
 1. 第 1–10 行是 `node-1` 的 CSINode。`node-1` 上有 registrar 来报到，kubelet 连上 `hostpathplugin` 的 socket，调 `NodeGetInfo` 拿到 `nodeID` 和拓扑键，写进第 7–10 行。
 2. 第 12–17 行是 `node-2` 的 CSINode。kubelet 启动时同样创建了它，但 `node-2` 上没有任何驱动容器来报到，第 17 行的列表一直是空的。
 
-这两份对象决定了后面的走向：调度器看到只有 `node-1` 声明了 `hostpath.csi.k8s.io`，加上 hostpath 的卷本来就是 `node-1` 本机目录，`pg-0` 只能调度到 `node-1`。
-
 provisioner 用 PVC 的 UID 生成 PV 名，`data-pg-0` 的 UID 是 `7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`，PV 因此叫 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`。
 
-### 1.4 对照用的第二个驱动
+### 1.4 pg-0 为什么落在 node-1：靠运气，不是靠 CSINode
+
+一个容易想当然的结论是：调度器看到只有 `node-1` 的 CSINode 里有这个驱动，所以把 `pg-0` 放到 `node-1`。源码不支持这个结论。`WaitForFirstConsumer` 下卷还没建，调度器的 VolumeBinding 插件对「待供给的 PVC」只做两项检查：
+
+```go {linenos=inline}
+// pkg/scheduler/framework/plugins/volumebinding/binder.go
+		// Check if the node can satisfy the topology requirement in the class
+		if !v1helper.MatchTopologySelectorTerms(class.AllowedTopologies, labels.Set(node.Labels)) {
+			logger.V(5).Info("Node cannot satisfy provisioning topology requirements of claim", "node", klog.KObj(node), "PVC", klog.KObj(claim))
+			return false, true, nil, nil
+		}
+
+		// Check storage capacity.
+		sufficient, capacity, err := b.hasEnoughCapacity(logger, provisioner, claim, class, node)
+		// ...
+```
+
+这两项检查都不看 CSINode：
+
+1. 第 3–6 行比较 StorageClass 的 `allowedTopologies` 与节点 label。`csi-hostpath-sc` 没写 `allowedTopologies`，任何节点都通过。
+2. 第 9 行查 `CSIStorageCapacity`。这套部署没开容量上报，`hasEnoughCapacity` 直接返回「够」（04 篇 3.3 节）。
+
+所以 `node-1`、`node-2` 都能通过 Filter，调度器选谁取决于打分。选中 `node-1` 是顺利的那条路，后文的时间线走的就是它。如果选中 `node-2`，会走进一个死胡同：
+
+1. 调度器给 PVC 写上 `volume.kubernetes.io/selected-node: node-2`，PreBind 开始等卷。
+2. external-provisioner 在 `GenerateAccessibilityRequirements`（`pkg/controller/topology.go`）里读 `node-2` 的 CSINode 取拓扑键，列表为空，返回 `no topology key found for node node-2`，PVC 上出现 `ProvisioningFailed` 事件。
+3. 这个错误映射成 `ProvisioningNoChange` 而不是 `ProvisioningReschedule`（`pkg/controller/controller.go` 的 `prepareProvision`），所以 provisioner 不会删 `selected-node`，只是按退避重试。
+4. 调度器的 PreBind 等满 600 秒失败，`pg-0` 回队列；下一轮 Filter 看到 PVC 上已有 `selected-node: node-2`，只放行 `node-2`（04 篇 3.1 节）。`pg-0` 就此一直 Pending，直到有人手工删掉这个注解。
+
+**CSINode 不参与选节点，它只在建卷时被 provisioner 读。** 真正把 `pg-0` 钉在 `node-1` 上的，是建卷之后的事：hostpath 在自己所在节点建目录，返回的 `accessible_topology` 只有 `topology.hostpath.csi/node: node-1`，provisioner 把它写成 PV 的 `nodeAffinity`。从此以后，无论 `pg-0` 重建多少次，调度器都只会把它放回 `node-1`（05 篇第五章讲这一步的源码）。
+
+这个死胡同正说明了生产驱动为什么用 DaemonSet：每个节点都有驱动、都注册了拓扑键，调度器选中哪台，provisioner 都能在那台上建卷。单 Pod 的 hostpath 只在单节点集群里没有这个问题。
+
+### 1.5 对照用的第二个驱动
 
 1.1 节的 StorageClass 只指向 hostpath 一个驱动。驱动实现之间的差异会改变后面的走法，比如要不要 attach、有没有 NodeStage，所以系列里再放一个 csi-driver-nfs 做对照：
 
@@ -172,9 +216,11 @@ volumeBindingMode: Immediate
 2. hostpath 的 Node service 声明 `STAGE_UNSTAGE_VOLUME`，kubelet 先 NodeStage 再 NodePublish。nfs 不声明这个能力，kubelet 直接 NodePublish。
 3. hostpath 的卷是节点本地目录，`NodeGetInfo` 报告 `topology.hostpath.csi/node` 拓扑，卷只能在建它的节点上用。nfs 不报告拓扑，卷在任何节点都能挂。
 
-这三处差异都不是 Kubernetes 猜出来的，而是驱动通过 CSIDriver 对象和 capability 声明出来的。它们正是 01 篇的主题。两个例子定下之后，下一节按时间顺序看 `pg-0` 的卷到底经历了什么。
+这三处差异都不是 Kubernetes 猜出来的，而是驱动通过 CSIDriver 对象和 capability 声明出来的。它们正是 01 篇的主题。
 
-系列只用这两个驱动，是因为它们都在 CSI 之内。同一个集群里常见的另外两类目录——Pod 里的 `volumes.hostPath`、in-tree `local` PV 与给它做动态供给的 local-path-provisioner——都不经过 CSI，01 篇 1.3 节用三条判据把它们分开，避免把「动态供给」和「CSI」当成一回事。
+两份驱动合起来仍有一块空白：真实块存储的 attach 与 NodeStage。hostpath 的 attach 走空处理器、NodeStage 只记账，nfs 干脆两步都没有，读者在它们的源码里看不到「把一块盘接到机器上、找到设备、格式化」。所以系列在结尾再加一份驱动：aws-ebs-csi-driver（17 篇），它声明 `attachRequired: true`，`ControllerPublishVolume` 真正调云 API，`NodeStageVolume` 真正格式化挂载，拓扑按可用区划分。三份驱动在「文件 / 块 × 本地 / 远端」里各占一格，01 篇 1.4 节给出这张分类表。
+
+同一个集群里常见的另外两类目录——Pod 里的 `volumes.hostPath`、in-tree `local` PV 与给它做动态供给的 local-path-provisioner——都不经过 CSI，01 篇 1.3 节用三条判据把它们分开，避免把「动态供给」和「CSI」当成一回事。三个例子定下之后，下一节按时间顺序看 `pg-0` 的卷到底经历了什么。
 
 ## 二、时间线：pg-0 的十几秒
 
@@ -543,8 +589,9 @@ trivialHandler 的逻辑只有一条分支：
 | [14](/posts/csi-14-sanity-and-checklist/) | csi-sanity 与清单 | 怎么用 csi-sanity 验收一个驱动，上线前检查什么 |
 | [15](/posts/csi-driver-hostpath-source/) | 通读 hostpath 驱动 | 参考实现从 main 到每个 RPC 怎么组织，照抄要改哪几处 |
 | [16](/posts/csi-driver-nfs-source/) | 通读 nfs 驱动 | 无状态驱动怎么把信息编进卷 ID，两份实现差在哪 |
+| [17](/posts/csi-driver-ebs-source/) | 通读 aws-ebs 驱动 | 真实云盘的 attach、NodeStage、可用区拓扑与挂载上限，三份驱动的能力对照 |
 
-01、02 篇不在时间线上，它们讲的是 `pg-0` 出现之前就要准备好的东西：驱动实现了什么、在节点上登记了什么。15、16 篇也不在时间线上，它们把镜头转回驱动内部，用两份真实实现收尾。
+01、02 篇不在时间线上，它们讲的是 `pg-0` 出现之前就要准备好的东西：驱动实现了什么、在节点上登记了什么。15–17 篇也不在时间线上，它们把镜头转回驱动内部，用两份真实实现收尾。
 
 ## 六、小结
 

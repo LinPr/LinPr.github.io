@@ -146,6 +146,24 @@ PVC 有了 StorageClass、PV 控制器又不该延迟绑定时，会调用 `prov
 
 所以看到 PVC 上的 `volume.kubernetes.io/selected-node` 注解反复消失，说明驱动在返回 `ResourceExhausted`，问题多半是节点的存储容量，而不是 controller 本身。
 
+反过来，注解**一直不消失**、事件却在重复，也有一种典型情况：驱动没有部署到调度器选中的节点。本系列的单 Pod hostpath 在两节点集群里就会撞上（[00 篇 1.4 节](/posts/csi-00-overview/)）：
+
+```text {linenos=inline}
+$ kubectl -n demo get pvc data-pg-0 -o jsonpath='{.metadata.annotations.volume\.kubernetes\.io/selected-node}{"\n"}'
+node-2
+
+$ kubectl -n demo describe pvc data-pg-0 | sed -n '/Events/,$p'
+  Warning  ProvisioningFailed  12s (x7 over 3m)  hostpath.csi.k8s.io_csi-hostpathplugin-0_<id>  error generating accessibility requirements: no topology key found for node node-2
+```
+
+两段输出要连起来读：
+
+1. 第 2 行说明调度器选了 `node-2`。调度器不看 CSINode，`node-2` 上没有驱动也照样能通过 Filter。
+2. 第 5 行的错误来自 provisioner 的 `GenerateAccessibilityRequirements`：`node-2` 的 CSINode 里没有这个驱动的拓扑键。它被映射成 `ProvisioningNoChange`，不是 `ProvisioningReschedule`，所以注解不会被删，`(x7 over 3m)` 会一直涨。
+3. 调度器重试时看到 PVC 已有 `selected-node: node-2`，也只放行 `node-2`。两边互相等，不会自愈。
+
+修法有两种：短期删掉这个注解（`kubectl annotate pvc data-pg-0 volume.kubernetes.io/selected-node-`），让调度器重新选；长期把驱动改成每节点一个 DaemonSet，让每台机器的 CSINode 都有拓扑键。
+
 ### 2.4 其余两种 Pending
 
 还有两种情况会表现为 Pending，但和 provisioner 无关：

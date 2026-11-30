@@ -107,12 +107,21 @@ hostpath 的 controller 端和 node 端跑在同一个进程里，共用 `/csi/c
 
 ```go {linenos=inline}
 // pkg/apis/core/validation/validation.go
-			if pv.Spec.Local != nil {
-				if pv.Spec.NodeAffinity == nil {
-					allErrs = append(allErrs, field.Required(fldPath.Child("nodeAffinity"), "Local volume requires node affinity"))
-				}
-				allErrs = append(allErrs, ValidateLocalVolumeSource(&pv.Spec.Local.LocalVolumeSource, fldPath)...)
+	if pvSpec.Local != nil {
+		if numVolumes > 0 {
+			allErrs = append(allErrs, field.Forbidden(fldPath.Child("local"), "may not specify more than 1 volume type"))
+		} else {
+			numVolumes++
+			allErrs = append(allErrs, validateLocalVolumeSource(pvSpec.Local, fldPath.Child("local"))...)
+			// NodeAffinity is required
+			if !nodeAffinitySpecified {
+				allErrs = append(allErrs, field.Required(fldPath.Child("nodeAffinity"), "Local volume requires node affinity"))
+			}
+		}
+	}
 ```
+
+这段校验先保证一个 PV 只声明一种卷类型（第 3–4 行），再校验 local 卷本身（第 7 行），第 9–11 行在没写 `nodeAffinity` 时直接拒绝创建。
 
 插件侧的入口也只有 PV 这一条（`pkg/volume/local/local.go` 的 `CanSupport` 判断 `spec.PersistentVolume.Spec.Local != nil`），没有 PVC 就直接返回 false。也就是说 **local PV 只能由管理员手工创建**，PVC 再多也变不出新 PV，这正是 local-path-provisioner 存在的理由。
 
@@ -132,18 +141,52 @@ volumeBindingMode: WaitForFirstConsumer
 
 把这四种放在一起，能分开两件经常被混为一谈的事：**动态供给是 external provisioner 这个模式的能力，不是 CSI 的特性**；CSI 规定的是节点侧与控制器侧的 gRPC 协议，谁实现它谁就能被 kubelet 和 sidecar 调用。本系列后面只用两个 CSI 驱动，因为它们才涉及 gRPC、capability 和 sidecar 的协作；选存储或写驱动时，用上面三条判据先分清在 CSI 之内还是之外，再决定去看哪一部分源码。
 
-### 1.4 对照：hostpath 与 nfs 实现了哪些
+### 1.4 CSI 之内也分好几类：数据形态 × 数据位置
 
-1.2 节的表是调用方视角。反过来看，两个驱动实际实现的方法子集不同，下表列出差别（没列出的方法两者都实现了）：
+1.3 节分清了 CSI 之内和之外。CSI 之内的驱动也远不止一种，常听到的「网络存储」「块存储」「本地盘」其实是两个独立维度上的说法，混在一起就会得出「块存储不能多节点读写」「网络存储都能随便换节点」这类不准确的结论。
 
-| 能力 | hostpath | nfs | 后果 |
+第一个维度是节点上拿到的是什么：
+
+| 数据形态 | 节点上看到的 | 访问模式 | 典型驱动 |
 | --- | --- | --- | --- |
-| `ControllerPublishVolume` | 只在 `--enable-attach` 时声明 | 从不声明 | hostpath 默认走 trivialHandler——00 篇 4.2 节那个不调驱动、直接把 VolumeAttachment 标成 attached 的处理器；nfs 的 CSIDriver 干脆关掉 attach |
-| `NodeStageVolume` | 声明 `STAGE_UNSTAGE_VOLUME` | 不声明 | hostpath 两级挂载，nfs 一级挂载 |
-| `GetCapacity` | 声明并实现 | 不声明 | 只有 hostpath 有实现；示例清单既没写 `storageCapacity: true` 也没带 `--enable-capacity`，所以两者默认都不上报 |
-| `ControllerModifyVolume` | 只在 `--enable-controller-modify-volume` 时声明 | 不声明 | 两个驱动默认都不支持 VolumeAttributesClass |
-| `NodeGetVolumeHealth` | 声明 `GET_VOLUME_HEALTH` | 不声明 | 只有 hostpath 能上报单卷健康 |
-| `NodeGetStorageHealth` | 声明 `GET_STORAGE_HEALTH` | 不声明 | 只有 hostpath 能上报后端存储健康 |
+| 文件 | 一个可直接 mount 的文件系统，不用格式化 | 通常支持多节点同时读写（`ReadWriteMany`） | csi-driver-nfs、CephFS、各家云的 NAS |
+| 块 | 一块裸设备 `/dev/xxx`，要先格式化再挂载，也可以用 `volumeMode: Block` 直接给 Pod | 通常同一时间只挂一个节点（`ReadWriteOnce`） | 云盘（aws-ebs-csi-driver 等）、Ceph RBD、TopoLVM 这类本地 LVM |
+| 对象 | 本身是 HTTP 接口的 bucket，不是文件系统 | 不适用 | 不是 CSI 的模型，见下文 |
+
+第二个维度是数据存在哪里：
+
+| 数据位置 | 数据在哪 | 用这个卷的 Pod 能否换节点 | 在 CSI 里的体现 |
+| --- | --- | --- | --- |
+| 远端 | 独立的存储系统 | 能，卷跟着在新节点重新挂载（块存储要先从旧节点 detach） | 不报节点级拓扑；云盘报可用区级拓扑 |
+| 本地 | 节点自己的磁盘或目录 | 不能，卷绑死在建它的节点 | `NodeGetInfo` 报节点级拓扑，PV 带 `nodeAffinity` |
+
+两个维度组合起来，本系列用到的三个驱动各占一格：
+
+| | 文件 | 块 |
+| --- | --- | --- |
+| 远端 | csi-driver-nfs（16 篇） | aws-ebs-csi-driver（17 篇），远端但受可用区约束 |
+| 本地 | csi-driver-host-path（15 篇），本地目录，也能用 loop 设备模拟块卷 | hostpath 的 Block 模式只是模拟；生产里是 TopoLVM、OpenEBS LVM LocalPV 一类 |
+
+另外两类不在这张表里：
+
+1. 对象存储。CSI 的模型是「把一个卷挂成目录或块设备」，bucket 不符合这个模型。Kubernetes 为对象存储另起了 COSI（Container Object Storage Interface），管理的是 BucketClaim、Bucket 这一组对象，不是 PVC、PV。市面上把 S3 挂成目录的 CSI 驱动（基于 FUSE），在 CSI 眼里就是一个文件存储驱动，而且 POSIX 语义不完整。
+2. 临时卷。`CSIDriver.spec.volumeLifecycleModes` 里写了 `Ephemeral` 的驱动可以被 Pod 直接内联使用，卷跟着 Pod 生灭，不经过 PVC、PV（5.1 节）。把密钥挂成文件的 Secrets Store CSI Driver 就属于这类，它和「存数据」无关，但走的是同一套 `NodePublishVolume`。
+
+**决定 Kubernetes 走哪几步的不是驱动属于哪一类，而是它声明了哪些能力**：要不要 attach 看 `CSIDriver.attachRequired` 与 `PUBLISH_UNPUBLISH_VOLUME`，要不要 NodeStage 看 `STAGE_UNSTAGE_VOLUME`，能不能换节点看 `NodeGetInfo` 报的拓扑。分类只是帮读者猜「这类驱动通常会声明哪些能力」，第二章讲这些声明怎么生效。
+
+### 1.5 对照：三个驱动实现了哪些
+
+1.2 节的表是调用方视角。反过来看，三个驱动实际实现的方法子集不同，下表列出差别（没列出的方法三者都实现了）：
+
+| 能力 | hostpath | nfs | ebs | 后果 |
+| --- | --- | --- | --- | --- |
+| `ControllerPublishVolume` | 只在 `--enable-attach` 时声明 | 从不声明 | 声明，真正调 EC2 的 AttachVolume | hostpath 默认走 trivialHandler——00 篇 4.2 节那个不调驱动、直接把 VolumeAttachment 标成 attached 的处理器；nfs 的 CSIDriver 干脆关掉 attach；只有 ebs 能看到真实的 attach |
+| `NodeStageVolume` | 声明 `STAGE_UNSTAGE_VOLUME`，但只记账 | 不声明 | 声明，找设备、格式化、挂到全局目录 | hostpath 与 ebs 都是两级挂载，但 hostpath 的第一级不挂任何东西；nfs 一级挂载 |
+| 拓扑 | 节点级 `topology.hostpath.csi/node` | 不报 | 可用区级 `topology.kubernetes.io/zone` | 决定 PV 的 `nodeAffinity` 是钉住一台机器、一个可用区，还是不限 |
+| `GetCapacity` | 声明并实现 | 不声明 | 不声明 | 只有 hostpath 有实现；示例清单既没写 `storageCapacity: true` 也没带 `--enable-capacity`，所以默认都不上报 |
+| `ControllerModifyVolume` | 只在 `--enable-controller-modify-volume` 时声明 | 不声明 | 声明 `MODIFY_VOLUME` | 只有 ebs 默认支持 VolumeAttributesClass，能在线改 IOPS 而不重建卷 |
+| `NodeGetVolumeHealth` | 声明 `GET_VOLUME_HEALTH` | 不声明 | 不声明（只在 controller 侧声明健康能力） | 只有 hostpath 能在节点侧上报单卷健康 |
+| `NodeGetStorageHealth` | 声明 `GET_STORAGE_HEALTH` | 不声明 | 不声明 | 只有 hostpath 能上报后端存储健康 |
 
 表格第三行的 `GetCapacity` 有一个容易看漏的调用方。它不由 provisioner 主流程调用，而是 external-provisioner 的容量控制器在用，`pkg/controller/controller.go:1743` 和 `pkg/capacity/capacity.go:607` 各有一处调用。容量控制器再把结果写进 `CSIStorageCapacity` 对象，调度器的 VolumeBinding 插件读它做容量检查。nfs 不声明这个能力，即使开了 `--enable-capacity` 也无法上报。
 
@@ -511,7 +554,7 @@ func SetDefaults_CSIDriver(obj *storagev1.CSIDriver) {
 
 ### 5.2 hostpath 与 nfs 的字段对照
 
-5.1 节说的是默认值。两份清单实际写了什么，正是 00 篇 1.4 节列出的三处行为差异的来源：
+5.1 节说的是默认值。两份清单实际写了什么，正是 00 篇 1.5 节列出的三处行为差异的来源：
 
 | 字段 | hostpath | nfs | 差异造成的现象 |
 | --- | --- | --- | --- |

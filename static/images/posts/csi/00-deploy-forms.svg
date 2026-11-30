@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 682" width="1000" height="682" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="682" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">驱动跑在哪台机器上：演示部署与生产部署</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">绿色是驱动本体，紫色是替 Kubernetes 调驱动的 sidecar，青色是节点侧的注册与探针容器</text>
+<text x="36.0" y="92.0" font-size="13.5" fill="#ea580c" text-anchor="start" font-weight="700">演示：csi-driver-host-path 的 deploy/kubernetes-latest（StatefulSet，replicas: 1）</text>
+<rect x="36.0" y="106.0" width="452.0" height="216.0" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+<text x="50.0" y="128.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">node-1</text>
+<rect x="50.0" y="142.0" width="424.0" height="162.0" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.2"/>
+<text x="64.0" y="168.0" font-size="13.5" fill="#1e293b" text-anchor="start" font-weight="700">Pod csi-hostpathplugin-0</text>
+<text x="64.0" y="187.0" font-size="11.5" fill="#64748b" text-anchor="start">七个容器全在这一个 Pod 里，共享 /csi/csi.sock</text>
+<rect x="64.0" y="200.0" width="80.0" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="104.0" y="217.5" font-size="12.5" fill="#059669" text-anchor="middle">hostpath</text>
+<rect x="152.0" y="200.0" width="177.5" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="240.8" y="217.5" font-size="12.5" fill="#0d9488" text-anchor="middle">node-driver-registrar</text>
+<rect x="64.0" y="234.0" width="125.0" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="126.5" y="251.5" font-size="12.5" fill="#0d9488" text-anchor="middle">liveness-probe</text>
+<rect x="197.0" y="234.0" width="110.0" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="252.0" y="251.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-attacher</text>
+<rect x="315.0" y="234.0" width="132.5" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="381.2" y="251.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-provisioner</text>
+<rect x="64.0" y="268.0" width="102.5" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="115.2" y="285.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-resizer</text>
+<rect x="174.5" y="268.0" width="132.5" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="240.8" y="285.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-snapshotter</text>
+<rect x="512.0" y="106.0" width="452.0" height="216.0" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+<text x="526.0" y="128.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">node-2</text>
+<text x="534.0" y="166.0" font-size="12.5" fill="#64748b" text-anchor="start">这台机器上没有驱动的任何容器：</text>
+<text x="534.0" y="188.0" font-size="12.5" fill="#64748b" text-anchor="start">1. 没有 hostpathplugin 进程，也没有 csi.sock</text>
+<text x="534.0" y="210.0" font-size="12.5" fill="#64748b" text-anchor="start">2. 没有 registrar 向本机 kubelet 报到</text>
+<text x="534.0" y="232.0" font-size="12.5" fill="#64748b" text-anchor="start">3. CSINode node-2 存在，但 drivers 为空</text>
+<text x="534.0" y="254.0" font-size="12.5" fill="#64748b" text-anchor="start">4. 调度器若选中这里，建卷会卡住（1.4 节）</text>
+<text x="36.0" y="356.0" font-size="13.5" fill="#059669" text-anchor="start" font-weight="700">生产：csi-driver-nfs（controller 用 Deployment，node 用 DaemonSet）</text>
+<rect x="36.0" y="370.0" width="452.0" height="288.0" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+<text x="50.0" y="392.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">node-1</text>
+<rect x="50.0" y="406.0" width="424.0" height="128.0" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.2"/>
+<text x="64.0" y="432.0" font-size="13.5" fill="#1e293b" text-anchor="start" font-weight="700">Deployment csi-nfs-controller 的 Pod</text>
+<text x="64.0" y="451.0" font-size="11.5" fill="#64748b" text-anchor="start">全集群一份，落在哪台都行；只调存储后端，不碰本机挂载</text>
+<rect x="64.0" y="464.0" width="42.5" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="85.2" y="481.5" font-size="12.5" fill="#059669" text-anchor="middle">nfs</text>
+<rect x="114.5" y="464.0" width="125.0" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="177.0" y="481.5" font-size="12.5" fill="#0d9488" text-anchor="middle">liveness-probe</text>
+<rect x="247.5" y="464.0" width="132.5" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="313.8" y="481.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-provisioner</text>
+<rect x="64.0" y="498.0" width="102.5" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="115.2" y="515.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-resizer</text>
+<rect x="174.5" y="498.0" width="132.5" height="26.0" rx="13" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="240.8" y="515.5" font-size="12.5" fill="#7c3aed" text-anchor="middle">csi-snapshotter</text>
+<rect x="50.0" y="546.0" width="424.0" height="94.0" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.2"/>
+<text x="64.0" y="572.0" font-size="13.5" fill="#1e293b" text-anchor="start" font-weight="700">DaemonSet csi-nfs-node 的 Pod</text>
+<text x="64.0" y="591.0" font-size="11.5" fill="#64748b" text-anchor="start">每台机器一份；只被本机 kubelet 调，负责挂载</text>
+<rect x="64.0" y="604.0" width="42.5" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="85.2" y="621.5" font-size="12.5" fill="#059669" text-anchor="middle">nfs</text>
+<rect x="114.5" y="604.0" width="177.5" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="203.2" y="621.5" font-size="12.5" fill="#0d9488" text-anchor="middle">node-driver-registrar</text>
+<rect x="300.0" y="604.0" width="125.0" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="362.5" y="621.5" font-size="12.5" fill="#0d9488" text-anchor="middle">liveness-probe</text>
+<rect x="512.0" y="370.0" width="452.0" height="288.0" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="1.2"/>
+<text x="526.0" y="392.0" font-size="14" fill="#475569" text-anchor="start" font-weight="700">node-2</text>
+<rect x="526.0" y="406.0" width="424.0" height="94.0" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.2"/>
+<text x="540.0" y="432.0" font-size="13.5" fill="#1e293b" text-anchor="start" font-weight="700">DaemonSet csi-nfs-node 的 Pod</text>
+<text x="540.0" y="451.0" font-size="11.5" fill="#64748b" text-anchor="start">每台机器一份；只被本机 kubelet 调，负责挂载</text>
+<rect x="540.0" y="464.0" width="42.5" height="26.0" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="561.2" y="481.5" font-size="12.5" fill="#059669" text-anchor="middle">nfs</text>
+<rect x="590.5" y="464.0" width="177.5" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="679.2" y="481.5" font-size="12.5" fill="#0d9488" text-anchor="middle">node-driver-registrar</text>
+<rect x="776.0" y="464.0" width="125.0" height="26.0" rx="13" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="838.5" y="481.5" font-size="12.5" fill="#0d9488" text-anchor="middle">liveness-probe</text>
+<text x="534.0" y="536.0" font-size="12.5" fill="#64748b" text-anchor="start">两台机器都有驱动进程和 registrar，</text>
+<text x="534.0" y="558.0" font-size="12.5" fill="#64748b" text-anchor="start">CSINode 都会登记 nfs.csi.k8s.io。</text>
+</svg>
