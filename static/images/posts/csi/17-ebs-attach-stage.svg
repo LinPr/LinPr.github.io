@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 958" width="1000" height="958" font-family="ui-sans-serif,-apple-system,system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6.5" refY="3" orient="auto"><path d="M0,0 L6.5,3 L0,6 z" fill="#94a3b8"/></marker></defs>
+<rect width="1000" height="958" fill="#ffffff"/>
+<text x="500.0" y="36.0" font-size="19" fill="#1e293b" text-anchor="middle" font-weight="700">pg-0 在 EKS 上从 PVC 到容器可写</text>
+<text x="500.0" y="62.0" font-size="12.5" fill="#64748b" text-anchor="middle">编号即先后；实线是调用，虚线是返回；括号里是请求或响应中的关键字段</text>
+<rect x="32.9" y="92.0" width="94.2" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="80.0" y="115.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">kube-</text>
+<text x="80.0" y="131.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">scheduler</text>
+<text x="80.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">控制面</text>
+<rect x="144.6" y="92.0" width="110.8" height="54.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="200.0" y="115.5" font-size="12.5" fill="#7c3aed" text-anchor="middle" font-weight="700">external-</text>
+<text x="200.0" y="131.5" font-size="12.5" fill="#7c3aed" text-anchor="middle" font-weight="700">provisioner</text>
+<text x="200.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">Deployment</text>
+<rect x="264.0" y="92.0" width="112.0" height="54.0" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="320.0" y="115.5" font-size="12.5" fill="#059669" text-anchor="middle" font-weight="700">ebs-plugin</text>
+<text x="320.0" y="131.5" font-size="12.5" fill="#059669" text-anchor="middle" font-weight="700">(controller)</text>
+<text x="320.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">Deployment</text>
+<rect x="401.1" y="92.0" width="77.8" height="54.0" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.2"/>
+<text x="440.0" y="123.5" font-size="12.5" fill="#475569" text-anchor="middle" font-weight="700">EC2 API</text>
+<text x="440.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">AWS</text>
+<rect x="517.0" y="92.0" width="86.0" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="560.0" y="123.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">AD 控制器</text>
+<text x="560.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">控制面</text>
+<rect x="632.9" y="92.0" width="94.2" height="54.0" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.2"/>
+<text x="680.0" y="115.5" font-size="12.5" fill="#7c3aed" text-anchor="middle" font-weight="700">external-</text>
+<text x="680.0" y="131.5" font-size="12.5" fill="#7c3aed" text-anchor="middle" font-weight="700">attacher</text>
+<text x="680.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">Deployment</text>
+<rect x="761.1" y="92.0" width="77.8" height="54.0" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="800.0" y="123.5" font-size="12.5" fill="#2563eb" text-anchor="middle" font-weight="700">kubelet</text>
+<text x="800.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">node-1</text>
+<rect x="868.8" y="92.0" width="102.5" height="54.0" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.2"/>
+<text x="920.0" y="115.5" font-size="12.5" fill="#059669" text-anchor="middle" font-weight="700">ebs-plugin</text>
+<text x="920.0" y="131.5" font-size="12.5" fill="#059669" text-anchor="middle" font-weight="700">(node)</text>
+<text x="920.0" y="161.0" font-size="11" fill="#64748b" text-anchor="middle">DaemonSet</text>
+<line x1="80.0" y1="166.0" x2="80.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="200.0" y1="166.0" x2="200.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="320.0" y1="166.0" x2="320.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="440.0" y1="166.0" x2="440.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="560.0" y1="166.0" x2="560.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="680.0" y1="166.0" x2="680.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="800.0" y1="166.0" x2="800.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="920.0" y1="166.0" x2="920.0" y2="886.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="20.0" y1="176.0" x2="980.0" y2="176.0" stroke="#0d9488" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="20.0" y="166.0" width="42.0" height="20.0" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1"/>
+<text x="41.0" y="180.5" font-size="12" fill="#0d9488" text-anchor="middle" font-weight="700">建卷</text>
+<path d="M80.0,210.0 L194.0,210.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="20.2" y="189.0" width="239.5" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="140.0" y="202.0" font-size="12" fill="#1e293b" text-anchor="middle">1 PVC 注解 selected-node=node-1</text>
+<path d="M200.0,248.0 L314.0,248.0" stroke="#7c3aed" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="77.9" y="227.0" width="364.2" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="260.0" y="240.0" font-size="12" fill="#1e293b" text-anchor="middle">2 CreateVolume（preferred 首项 zone=us-east-1a）</text>
+<path d="M320.0,286.0 L434.0,286.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="225.9" y="265.0" width="308.2" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="380.0" y="278.0" font-size="12" fill="#1e293b" text-anchor="middle">3 CreateVolume API（gp3, AZ=us-east-1a）</text>
+<path d="M440.0,324.0 L326.0,324.0" stroke="#475569" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="205.6" y="303.0" width="348.9" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="380.0" y="316.0" font-size="12" fill="#1e293b" text-anchor="middle">4 vol-0a1b2c3d4e5f67890：creating → available</text>
+<path d="M320.0,362.0 L206.0,362.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="63.9" y="341.0" width="392.1" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="260.0" y="354.0" font-size="12" fill="#1e293b" text-anchor="middle">5 VolumeId + accessible_topology（zone=us-east-1a）</text>
+<line x1="20.0" y1="400.0" x2="980.0" y2="400.0" stroke="#7c3aed" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="20.0" y="390.0" width="42.0" height="20.0" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1"/>
+<text x="41.0" y="404.5" font-size="12" fill="#7c3aed" text-anchor="middle" font-weight="700">附着</text>
+<path d="M80.0,434.0 L554.0,434.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="201.5" y="413.0" width="237.0" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="320.0" y="426.0" font-size="12" fill="#1e293b" text-anchor="middle">6 PV/PVC 绑定，Pod 绑定到 node-1</text>
+<path d="M560.0,472.0 L674.0,472.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="467.2" y="451.0" width="305.6" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="620.0" y="464.0" font-size="12" fill="#1e293b" text-anchor="middle">7 建 VolumeAttachment（nodeName=node-1）</text>
+<path d="M680.0,510.0 L326.0,510.0" stroke="#7c3aed" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="284.8" y="489.0" width="430.3" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="500.0" y="502.0" font-size="12" fill="#1e293b" text-anchor="middle">8 ControllerPublishVolume（node_id=i-0123456789abcdef0）</text>
+<path d="M320.0,548.0 L434.0,548.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="245.0" y="527.0" width="270.0" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="380.0" y="540.0" font-size="12" fill="#1e293b" text-anchor="middle">9 AttachVolume（Device=/dev/xvdaa）</text>
+<path d="M320.0,586.0 L434.0,586.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="208.1" y="565.0" width="343.8" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="380.0" y="578.0" font-size="12" fill="#1e293b" text-anchor="middle">10 DescribeVolumes 轮询：attaching → attached</text>
+<path d="M320.0,624.0 L674.0,624.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="324.3" y="603.0" width="351.4" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="500.0" y="616.0" font-size="12" fill="#1e293b" text-anchor="middle">11 publish_context = {devicePath: /dev/xvdaa}</text>
+<path d="M680.0,662.0 L566.0,662.0" stroke="#7c3aed" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="436.6" y="641.0" width="366.7" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="620.0" y="654.0" font-size="12" fill="#1e293b" text-anchor="middle">12 VA status.attached=true + attachmentMetadata</text>
+<line x1="20.0" y1="700.0" x2="980.0" y2="700.0" stroke="#059669" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="20.0" y="690.0" width="66.0" height="20.0" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1"/>
+<text x="53.0" y="704.5" font-size="12" fill="#059669" text-anchor="middle" font-weight="700">节点挂载</text>
+<path d="M560.0,734.0 L794.0,734.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="438.1" y="713.0" width="483.7" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="680.0" y="726.0" font-size="12" fill="#1e293b" text-anchor="middle">13 volumesAttached 写入 node-1；kubelet 从 VA 读 publish_context</text>
+<path d="M800.0,772.0 L914.0,772.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="585.3" y="751.0" width="394.7" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="782.7" y="764.0" font-size="12" fill="#1e293b" text-anchor="middle">14 NodeStageVolume：找设备、mkfs.ext4、挂 globalmount</text>
+<path d="M800.0,810.0 L914.0,810.0" stroke="#2563eb" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+<rect x="692.2" y="789.0" width="287.8" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="836.1" y="802.0" font-size="12" fill="#1e293b" text-anchor="middle">15 NodePublishVolume：bind 到 Pod 目录</text>
+<path d="M920.0,848.0 L806.0,848.0" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="755.5" y="827.0" width="209.0" height="16.0" rx="3" fill="#ffffff" stroke="#ffffff" stroke-width="0"/>
+<text x="860.0" y="840.0" font-size="12" fill="#1e293b" text-anchor="middle">16 OK → 容器启动，数据目录可写</text>
+<text x="24.0" y="908.0" font-size="12" fill="#64748b" text-anchor="start" font-weight="700">对照 hostpath：</text>
+<text x="133.8" y="908.0" font-size="12" fill="#64748b" text-anchor="start">8 由 trivialHandler 直接标记 attached，不调驱动；9–11 不存在；14 只往 state.json 记一条路径。</text>
+<text x="24.0" y="928.0" font-size="12" fill="#ea580c" text-anchor="start" font-weight="700">卡住时：</text>
+<text x="78.4" y="928.0" font-size="12" fill="#64748b" text-anchor="start">10 若 attaching 超过 90 秒，驱动主动 DetachVolume 并返回错误；AD 控制器 2 分钟等不到 attached 就报 FailedAttachVolume。</text>
+</svg>

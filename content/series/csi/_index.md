@@ -7,4 +7,4 @@ description: 跟着一个 StatefulSet 的一块卷，从 kubectl apply 走到容
 
 这个系列用同一个例子 `demo/pg-0` 把整条链路串起来，每篇对着 Kubernetes、各 sidecar 和两份驱动（csi-driver-host-path、csi-driver-nfs）的源码，讲清这一段由谁负责、靠什么触发、出错时表现为什么现象。
 
-开头有一篇前传讲 in-tree 插件为什么被搬出核心；结尾两篇完整通读这两份驱动，看一个 CSI 驱动从 `main` 函数到每个 RPC 是怎么组织的。
+开头有一篇前传讲 in-tree 插件为什么被搬出核心；结尾三篇完整通读 hostpath、nfs 与云盘驱动 aws-ebs-csi-driver，看一个 CSI 驱动从 `main` 函数到每个 RPC 是怎么组织的，以及真实块存储的 attach 与 NodeStage 做了什么。

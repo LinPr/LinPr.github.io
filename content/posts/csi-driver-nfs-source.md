@@ -973,3 +973,5 @@ func (cs *ControllerServer) ControllerExpandVolume(_ context.Context, req *csi.C
 两篇驱动读下来，[14](/posts/csi-14-sanity-and-checklist/) 的七条约定在两份实现里各有侧重。nfs 把 3.5 节（volume ID 自描述）用到了极致：每个方法都是「解析 ID → 干活 → 返回」，没有一步依赖上一次调用的记忆，连幂等也是这个结构的副产品——重复调用只是把同样的事再做一遍。hostpath 把 3.7 节（重启恢复）压缩成「读一个文件」，代价是那份文件必须与业务数据同等备份。
 
 两者的错误码也印证了 3.2 节：nfs 在锁冲突时给 `Aborted`、参数不对时给 `InvalidArgument`，sidecar 据此决定重试还是放弃；hostpath 在 stage 顺序颠倒时给 `Internal`，kubelet 因此保留现场等下一轮。约定不会限制设计，它只要求把代价放在明处——有状态就要备份状态，无状态就要接受每次多一次网络往返。
+
+两份驱动还有一个共同的空白：真实块存储的 attach 和 NodeStage。hostpath 的 attach 交给 trivialHandler 空转，NodeStage 只记录路径；nfs 两步都没有。[下一篇](/posts/csi-driver-ebs-source/)换一份云盘驱动 aws-ebs-csi-driver，看 `ControllerPublishVolume` 怎样真正调云 API 把盘接到实例上，`NodeStageVolume` 怎样在节点上找到设备、格式化、挂到全局目录。
