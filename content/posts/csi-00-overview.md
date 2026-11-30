@@ -92,9 +92,62 @@ spec:
 3. 第 7 行 `allowVolumeExpansion` 是扩容篇的前提，PVC 的 `requests.storage` 只有在它为 `true` 时才允许调大。
 4. 第 30–31 行与第 27 行的 `data` 对应。StatefulSet 控制器用「模板名-Pod 名」拼出 PVC 名，所以 PVC 叫 `data-pg-0`。
 
-集群有 `node-1`、`node-2` 两个节点。`CSINode` 是每个节点一个的对象，记录本节点注册了哪些驱动，由该节点的 kubelet 写入（[02 篇](/posts/csi-02-registration/)）。驱动 Pod 只跑在 `node-1` 上，只有 `node-1` 的 kubelet 能看到它的 socket，所以只有 `node-1` 的 CSINode 里有这个驱动；`pg-0` 也调度到 `node-1`。provisioner 用 PVC 的 UID 生成 PV 名，`data-pg-0` 的 UID 是 `7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`，PV 因此叫 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`。
+### 1.2 驱动具体是哪几个进程、跑在哪台机器上
 
-### 1.2 对照用的第二个驱动
+集群有 `node-1`、`node-2` 两个节点。上面的 StorageClass 只写了一个名字 `hostpath.csi.k8s.io`。这个名字背后不是一个抽象的「驱动」，而是集群里一个实实在在的 Pod。csi-driver-host-path 仓库的部署脚本（`deploy/kubernetes-latest`）会创建一个单副本的 StatefulSet `csi-hostpathplugin`，于是集群里只有一个 Pod `csi-hostpathplugin-0`：
+
+```text {linenos=inline}
+$ kubectl get pod -o wide | grep hostpath
+csi-hostpathplugin-0   7/7   Running   0   3d   10.244.1.5   node-1
+
+$ kubectl get pod csi-hostpathplugin-0 -o jsonpath='{.spec.containers[*].name}'
+hostpath node-driver-registrar liveness-probe csi-attacher csi-provisioner csi-resizer csi-snapshotter
+```
+
+第 2 行说明这个 Pod 被调度到了 `node-1`；第 5 行列出它的七个容器，按职责分三类：
+
+1. `hostpath`：驱动本体，一个叫 `hostpathplugin` 的 Go 程序。它在容器里监听 unix socket `/csi/csi.sock`，对外提供 CSI 规定的 gRPC 接口（建卷、挂载等），卷的数据就放在 `node-1` 本机的目录里。后文说「驱动」，指的就是这个容器里的进程。
+2. `node-driver-registrar`：把上面那个 socket 的路径报告给**本节点**的 kubelet（02 篇整篇讲它）。
+3. 其余五个：`liveness-probe` 做健康检查，`csi-attacher`、`csi-provisioner`、`csi-resizer`、`csi-snapshotter` 四个是 sidecar，替 Kubernetes 去调驱动的 gRPC（01 篇讲它们）。
+
+`node-2` 上没有这个 Pod 的任何容器：既没有 `hostpathplugin` 进程，也没有 socket 文件，也没有 registrar 去找 `node-2` 的 kubelet 报到。
+
+### 1.3 CSINode：每个节点都有，但内容不一样
+
+`CSINode` 是集群级的 API 对象，名字和节点同名，**每个节点一个**。它不是驱动创建的，而是每个节点上的 kubelet 启动时自己创建的（`pkg/volume/csi/nodeinfomanager/nodeinfomanager.go` 的 `CreateCSINode`），刚创建时 `spec.drivers` 是空列表。之后只有当本节点的 registrar 来报到、kubelet 连上驱动 socket 问清楚驱动信息，kubelet 才往这个列表里追加一项。
+
+所以两个节点的 CSINode 都存在，但内容不同：
+
+```yaml {linenos=inline}
+apiVersion: storage.k8s.io/v1
+kind: CSINode
+metadata:
+  name: node-1
+spec:
+  drivers:
+  - name: hostpath.csi.k8s.io
+    nodeID: node-1
+    topologyKeys:
+    - topology.hostpath.csi/node
+---
+apiVersion: storage.k8s.io/v1
+kind: CSINode
+metadata:
+  name: node-2
+spec:
+  drivers: []
+```
+
+两份对象的差别对应前一节的部署：
+
+1. 第 1–10 行是 `node-1` 的 CSINode。`node-1` 上有 registrar 来报到，kubelet 连上 `hostpathplugin` 的 socket，调 `NodeGetInfo` 拿到 `nodeID` 和拓扑键，写进第 7–10 行。
+2. 第 12–17 行是 `node-2` 的 CSINode。kubelet 启动时同样创建了它，但 `node-2` 上没有任何驱动容器来报到，第 17 行的列表一直是空的。
+
+这两份对象决定了后面的走向：调度器看到只有 `node-1` 声明了 `hostpath.csi.k8s.io`，加上 hostpath 的卷本来就是 `node-1` 本机目录，`pg-0` 只能调度到 `node-1`。
+
+provisioner 用 PVC 的 UID 生成 PV 名，`data-pg-0` 的 UID 是 `7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`，PV 因此叫 `pvc-7c1e2b3a-5d4f-4e8a-9b6c-2f1d0e9a8b7c`。
+
+### 1.4 对照用的第二个驱动
 
 1.1 节的 StorageClass 只指向 hostpath 一个驱动。驱动实现之间的差异会改变后面的走法，比如要不要 attach、有没有 NodeStage，所以系列里再放一个 csi-driver-nfs 做对照：
 
